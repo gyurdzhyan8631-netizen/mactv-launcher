@@ -1,0 +1,84 @@
+name: Build & Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Версия релиза (например 1.0.0)"
+        required: true
+        default: "1.0.0"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack launcher.zip
+        shell: bash
+        run: |
+          if [ -f launcher.zip ]; then
+            unzip -o launcher.zip -x ".github/*"
+            rm -f launcher.zip
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add -A
+            git commit -m "Add MacTV Launcher sources" || true
+            git push || true
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Version
+        shell: bash
+        run: |
+          RAW="${{ inputs.version || github.ref_name }}"
+          echo "VER=${RAW#v}" >> $GITHUB_ENV
+
+      - name: Debug keystore
+        shell: bash
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build APK
+        shell: bash
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export VERSION_NAME="$VER"
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          cp app/build/outputs/apk/release/app-release.apk "MacTV-Launcher-$VER.apk"
+
+      - name: Show errors
+        if: failure()
+        shell: bash
+        run: |
+          grep -E "^e: |error:|FAILED|What went wrong" -A3 build.log | tail -60 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MacTV-Launcher-${{ env.VER }}
+          path: MacTV-Launcher-${{ env.VER }}.apk
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VER }}
+          name: MacTV Launcher ${{ env.VER }}
+          generate_release_notes: true
+          files: MacTV-Launcher-${{ env.VER }}.apk
