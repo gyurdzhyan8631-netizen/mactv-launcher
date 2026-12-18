@@ -101,7 +101,7 @@ fun LauncherScreen(act: MainActivity) {
     val appMap = remember(apps) { apps.associateBy { it.pkg } }
 
     fun toggleDock(pkg: String) {
-        prefs.setDock(if (pkg in dockPkgs) dockPkgs - pkg else dockPkgs + pkg)
+        prefs.saveDock(if (pkg in dockPkgs) dockPkgs - pkg else dockPkgs + pkg)
     }
 
     val dockFocus = remember { FocusRequester() }

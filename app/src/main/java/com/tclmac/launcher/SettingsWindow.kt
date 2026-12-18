@@ -77,7 +77,7 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, modifier: Modifier = Modif
                     SRow("Обои") {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Walls.forEachIndexed { i, _ ->
-                                FocusBox(onClick = { prefs.setWallpaper(i) }, shape = RoundedCornerShape(10.dp), highlight = false) { f ->
+                                FocusBox(onClick = { prefs.saveWallpaper(i) }, shape = RoundedCornerShape(10.dp), highlight = false) { f ->
                                     val sel = prefs.wallpaper == i
                                     Box(
                                         Modifier.padding(3.dp).size(70.dp, 44.dp).clip(RoundedCornerShape(8.dp))
@@ -92,17 +92,17 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, modifier: Modifier = Modif
                         }
                     }
                     SRow("Прозрачность стекла") {
-                        GlassSlider((prefs.glass - 0.06f) / 0.28f, { prefs.setGlass(0.06f + it * 0.28f) }, Modifier.width(220.dp))
+                        GlassSlider((prefs.glass - 0.06f) / 0.28f, { prefs.saveGlass(0.06f + it * 0.28f) }, Modifier.width(220.dp))
                     }
-                    SRow("Часы 24 часа") { GlassSwitch(prefs.clock24) { prefs.setClock24(it) } }
-                    SRow("Виджет часов") { GlassSwitch(prefs.widget) { prefs.setWidget(it) } }
+                    SRow("Часы 24 часа") { GlassSwitch(prefs.clock24) { prefs.saveClock24(it) } }
+                    SRow("Виджет часов") { GlassSwitch(prefs.widget) { prefs.saveWidget(it) } }
                 }
                 1 -> {
                     SRow("Размер иконок") {
-                        GlassSlider((prefs.dockSize - 48) / 40f, { prefs.setDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
+                        GlassSlider((prefs.dockSize - 48) / 40f, { prefs.saveDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
                     }
-                    SRow("Увеличение при наведении") { GlassSwitch(prefs.magnify) { prefs.setMagnify(it) } }
-                    ActionRow(Icons.Rounded.Dock, "Сбросить Док по умолчанию") { prefs.setDock(null) }
+                    SRow("Увеличение при наведении") { GlassSwitch(prefs.magnify) { prefs.saveMagnify(it) } }
+                    ActionRow(Icons.Rounded.Dock, "Сбросить Док по умолчанию") { prefs.saveDock(null) }
                 }
                 2 -> {
                     ActionRow(Icons.Rounded.Wifi, "Wi-Fi") { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) }
