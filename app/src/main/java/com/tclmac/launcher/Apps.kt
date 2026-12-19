@@ -92,12 +92,16 @@ fun isEthernet(ctx: Context): Boolean = try {
     c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
 } catch (_: Exception) { false }
 
-fun isVpnActive(ctx: Context): Boolean = try {
-    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    val n = cm.activeNetwork ?: return false
-    val c = cm.getNetworkCapabilities(n) ?: return false
-    c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-} catch (_: Exception) { false }
+fun isVpnActive(ctx: Context): Boolean {
+    return try {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val n = cm.activeNetwork ?: return false
+        val c = cm.getNetworkCapabilities(n) ?: return false
+        c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    } catch (_: Exception) {
+        false
+    }
+}
 
 fun networkLabel(ctx: Context): String = when {
     isVpnActive(ctx) && isWifi(ctx) -> "Wi-Fi + VPN"
@@ -119,3 +123,4 @@ fun isDefaultLauncher(ctx: Context): Boolean = try {
         r?.activityInfo?.packageName == ctx.packageName
     }
 } catch (_: Exception) { false }
+
