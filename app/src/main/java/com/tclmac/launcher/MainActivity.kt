@@ -1,4 +1,4 @@
-package com.tclmac.launcher
+﻿package com.tclmac.launcher
 
 import android.content.Intent
 import android.os.Bundle
@@ -150,7 +150,7 @@ fun LauncherScreen(act: MainActivity) {
                 modifier = Modifier.align(Alignment.TopCenter)
             )
             if (prefs.widget) {
-                ClockWidget(prefs, Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 64.dp))
+                ClockWidget(prefs, Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 86.dp))
             }
             Dock(left, right, prefs, dockFocus, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
         }
@@ -176,8 +176,14 @@ fun LauncherScreen(act: MainActivity) {
 
         AnimatedVisibility(ui.settings, enter = fadeIn() + scaleIn(initialScale = 0.92f), exit = fadeOut() + scaleOut(targetScale = 0.92f)) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                SettingsWindow(prefs, onClose = { ui.settings = false })
+                SettingsWindow(
+                    prefs,
+                    onClose = { ui.settings = false },
+                    onOpenLaunchpad = { ui.settings = false; ui.launchpad = true }
+                )
             }
         }
     }
 }
+
+

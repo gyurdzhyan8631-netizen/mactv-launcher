@@ -1,7 +1,6 @@
-package com.tclmac.launcher
+﻿package com.tclmac.launcher
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,7 +19,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -35,45 +33,61 @@ fun MenuBar(
     val ctx = LocalContext.current
     val now by rememberNow()
     val online = remember(now.time / 60000) { isOnline(ctx) }
-    val fmt = remember(prefs.clock24) {
-        SimpleDateFormat(if (prefs.clock24) "EEE d MMM  HH:mm" else "EEE d MMM  h:mm a", Locale("ru"))
+    val dateFmt = remember(prefs.clock24) {
+        SimpleDateFormat(if (prefs.clock24) "EEE d MMM" else "EEE d MMM", Locale("ru"))
     }
+    val timeFmt = remember(prefs.clock24) {
+        SimpleDateFormat(if (prefs.clock24) "HH:mm" else "h:mm a", Locale("ru"))
+    }
+
     Row(
-        modifier.fillMaxWidth().height(36.dp).background(Color.Black.copy(0.3f)).padding(horizontal = 16.dp),
+        modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Слева: только логотип TCL, крупнее, без тёмной полосы
         Image(
-            painter = painterResource(R.drawable.tcl_logo), contentDescription = "TCL",
-            modifier = Modifier.height(15.dp), contentScale = ContentScale.Fit
+            painter = painterResource(R.drawable.tcl_logo),
+            contentDescription = "TCL",
+            modifier = Modifier.height(26.dp),
+            contentScale = ContentScale.Fit
         )
-        Spacer(Modifier.width(18.dp))
-        T("Главная", 15, Color.White, FontWeight.Bold)
-        Spacer(Modifier.width(10.dp))
-        BarItem("Launchpad", Icons.Rounded.Apps, onLaunchpad)
-        BarItem("Настройки", Icons.Rounded.Settings, onSettings)
         Spacer(Modifier.weight(1f))
-        Image(
-            imageVector = Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(18.dp),
-            colorFilter = ColorFilter.tint(Color.White.copy(if (online) 1f else 0.4f))
-        )
-        Spacer(Modifier.width(8.dp))
-        FocusBox(onClick = onControl, shape = RoundedCornerShape(8.dp)) {
-            Image(
-                imageVector = Icons.Rounded.Tune, contentDescription = null,
-                modifier = Modifier.padding(6.dp).size(18.dp), colorFilter = ColorFilter.tint(Color.White)
-            )
+
+        // Справа: стеклянная капсула как док
+        Row(
+            Modifier.glass(RoundedCornerShape(24.dp), prefs.glass).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            BarItem("Launchpad", Icons.Rounded.Apps, onLaunchpad)
+            BarItem("Настройки", Icons.Rounded.Settings, onSettings)
+            BarItem("Пульт", Icons.Rounded.Tune, onControl)
+
+            if (prefs.showWifi) {
+                Image(
+                    imageVector = Icons.Rounded.Wifi, contentDescription = null,
+                    modifier = Modifier.padding(horizontal = 6.dp).size(20.dp),
+                    colorFilter = ColorFilter.tint(Color.White.copy(if (online) 1f else 0.4f))
+                )
+            }
+            if (prefs.showDate) {
+                T(dateFmt.format(now), 14, Color.White.copy(0.85f), FontWeight.Medium,
+                    modifier = Modifier.padding(start = 6.dp))
+            }
+            if (prefs.showClock) {
+                T(timeFmt.format(now), 15, Color.White, FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 4.dp))
+            }
         }
-        Spacer(Modifier.width(10.dp))
-        T(fmt.format(now), 15, Color.White, FontWeight.Medium)
     }
 }
 
 @Composable
 private fun BarItem(label: String, icon: ImageVector, onClick: () -> Unit) {
-    FocusBox(onClick = onClick, shape = RoundedCornerShape(8.dp)) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    FocusBox(onClick = onClick, shape = RoundedCornerShape(10.dp)) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(
-                imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp),
+                imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp),
                 colorFilter = ColorFilter.tint(Color.White)
             )
             Spacer(Modifier.width(6.dp))

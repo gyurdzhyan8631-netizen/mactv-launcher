@@ -1,4 +1,4 @@
-package com.tclmac.launcher
+﻿package com.tclmac.launcher
 
 import android.os.Build
 import android.provider.Settings
@@ -24,17 +24,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
+private data class Section(val name: String, val icon: ImageVector)
+
 @Composable
-fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Unit = {}, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     var section by remember { mutableIntStateOf(0) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(250); runCatching { first.requestFocus() } }
     val items = listOf(
-        "Оформление" to Icons.Rounded.Palette,
-        "Док" to Icons.Rounded.Dock,
-        "Система" to Icons.Rounded.Tv,
-        "О лаунчере" to Icons.Rounded.Info
+        Section("Персонализация", Icons.Rounded.Palette),
+        Section("Строка состояния", Icons.Rounded.ViewAgenda),
+        Section("Главный экран", Icons.Rounded.Home),
+        Section("Обновление", Icons.Rounded.SystemUpdate),
+        Section("Wi-Fi", Icons.Rounded.Wifi),
+        Section("VPN", Icons.Rounded.VpnKey),
+        Section("Bluetooth", Icons.Rounded.Bluetooth),
+        Section("Иконки", Icons.Rounded.Apps),
+        Section("О лаунчере", Icons.Rounded.Info)
     )
 
     Row(modifier.size(920.dp, 520.dp).glass(RoundedCornerShape(24.dp), prefs.glass + 0.04f)) {
@@ -49,7 +56,7 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, modifier: Modifier = Modif
                 Box(Modifier.size(15.dp).background(Color(0xFFFEBC2E), CircleShape))
                 Box(Modifier.size(15.dp).background(Color(0xFF28C840), CircleShape))
             }
-            items.forEachIndexed { i, (name, icon) ->
+            items.forEachIndexed { i, s ->
                 FocusBox(
                     onClick = { section = i },
                     onFocus = { if (it) section = i },
@@ -61,19 +68,19 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, modifier: Modifier = Modif
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(
-                            imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp),
+                            imageVector = s.icon, contentDescription = null, modifier = Modifier.size(20.dp),
                             colorFilter = ColorFilter.tint(Color.White)
                         )
                         Spacer(Modifier.width(10.dp))
-                        T(name, 16, Color.White, FontWeight.Medium)
+                        T(s.name, 16, Color.White, FontWeight.Medium)
                     }
                 }
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            T(items[section].first, 26, Color.White, FontWeight.Bold)
+            T(items[section].name, 26, Color.White, FontWeight.Bold)
             when (section) {
-                0 -> {
+                0 -> { // Персонализация
                     SRow("Обои") {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Walls.forEachIndexed { i, _ ->
@@ -94,31 +101,59 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, modifier: Modifier = Modif
                     SRow("Прозрачность стекла") {
                         GlassSlider((prefs.glass - 0.06f) / 0.28f, { prefs.saveGlass(0.06f + it * 0.28f) }, Modifier.width(220.dp))
                     }
-                    SRow("Часы 24 часа") { GlassSwitch(prefs.clock24) { prefs.saveClock24(it) } }
-                    SRow("Виджет часов") { GlassSwitch(prefs.widget) { prefs.saveWidget(it) } }
+                    SRow("Увеличение иконок в доке") { GlassSwitch(prefs.magnify) { prefs.saveMagnify(it) } }
                 }
-                1 -> {
-                    SRow("Размер иконок") {
+                1 -> { // Строка состояния
+                    SRow("Показывать часы") { GlassSwitch(prefs.showClock) { prefs.saveShowClock(it) } }
+                    SRow("Показывать дату") { GlassSwitch(prefs.showDate) { prefs.saveShowDate(it) } }
+                    SRow("Показывать Wi-Fi") { GlassSwitch(prefs.showWifi) { prefs.saveShowWifi(it) } }
+                    SRow("Формат 24 часа") { GlassSwitch(prefs.clock24) { prefs.saveClock24(it) } }
+                    T("Строка состояния — это стеклянная капсула справа сверху (часы, дата, Wi-Fi, кнопки).", 13, Color.White.copy(0.65f), maxLines = 3)
+                }
+                2 -> { // Главный экран
+                    SRow("Виджет часов на столе") { GlassSwitch(prefs.widget) { prefs.saveWidget(it) } }
+                    SRow("Размер иконок в доке") {
+                        GlassSlider((prefs.dockSize - 48) / 40f, { prefs.saveDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
+                    }
+                    ActionRow(Icons.Rounded.Dock, "Сбросить Док по умолчанию") { prefs.saveDock(null) }
+                    ActionRow(Icons.Rounded.Home, "Лаунчер по умолчанию") { openSettings(ctx, Settings.ACTION_HOME_SETTINGS) }
+                }
+                3 -> { // Обновление
+                    val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1.0" }
+                    SRow("Текущая версия") { T(ver, 16, Color.White.copy(0.85f)) }
+                    ActionRow(Icons.Rounded.SystemUpdate, "Открыть Google Play / обновления") { openSettings(ctx, "android.settings.SYSTEM_UPDATE_SETTINGS") }
+                    ActionRow(Icons.Rounded.Info, "Об устройстве") { openSettings(ctx, Settings.ACTION_DEVICE_INFO_SETTINGS) }
+                    T("Новые версии лаунчера выходят в Releases на GitHub. Обновление ставится поверх после удаления старой версии (подпись debug).", 13, Color.White.copy(0.65f), maxLines = 3)
+                }
+                4 -> { // Wi-Fi
+                    SRow("Статус") { T(if (isWifi(ctx)) "Подключено по Wi-Fi" else if (isOnline(ctx)) "Сеть есть" else "Нет сети", 15, Color.White.copy(0.85f)) }
+                    ActionRow(Icons.Rounded.Wifi, "Настройки Wi-Fi") { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) }
+                    ActionRow(Icons.Rounded.Public, "Настройки сети") { openSettings(ctx, Settings.ACTION_WIRELESS_SETTINGS) }
+                }
+                5 -> { // VPN
+                    ActionRow(Icons.Rounded.VpnKey, "Настройки VPN") { openSettings(ctx, "android.settings.VPN_SETTINGS") }
+                    ActionRow(Icons.Rounded.Public, "Сеть и интернет") { openSettings(ctx, Settings.ACTION_WIRELESS_SETTINGS) }
+                    T("VPN настраивается в системе Android TV. Если VPN-приложение установлено, откройте его из Launchpad.", 13, Color.White.copy(0.65f), maxLines = 3)
+                }
+                6 -> { // Bluetooth
+                    ActionRow(Icons.Rounded.Bluetooth, "Настройки Bluetooth") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
+                    ActionRow(Icons.Rounded.SettingsRemote, "Пульты и аксессуары") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
+                    T("Здесь можно подключить пульт, наушники, колонку или геймпад.", 13, Color.White.copy(0.65f), maxLines = 3)
+                }
+                7 -> { // Иконки
+                    SRow("Размер иконок в доке") {
                         GlassSlider((prefs.dockSize - 48) / 40f, { prefs.saveDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
                     }
                     SRow("Увеличение при наведении") { GlassSwitch(prefs.magnify) { prefs.saveMagnify(it) } }
-                    ActionRow(Icons.Rounded.Dock, "Сбросить Док по умолчанию") { prefs.saveDock(null) }
+                    ActionRow(Icons.Rounded.Apps, "Открыть Launchpad (все приложения)") { onClose(); onOpenLaunchpad() }
+                    T("Удерживайте OK на иконке в Доке — убрать. Удерживайте OK в Launchpad — добавить в Док.", 13, Color.White.copy(0.65f), maxLines = 3)
                 }
-                2 -> {
-                    ActionRow(Icons.Rounded.Wifi, "Wi-Fi") { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) }
-                    ActionRow(Icons.Rounded.Bluetooth, "Bluetooth") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
-                    ActionRow(Icons.Rounded.Tv, "Экран и изображение") { openSettings(ctx, Settings.ACTION_DISPLAY_SETTINGS) }
-                    ActionRow(Icons.Rounded.VolumeUp, "Звук") { openSettings(ctx, Settings.ACTION_SOUND_SETTINGS) }
-                    ActionRow(Icons.Rounded.Home, "Лаунчер по умолчанию") { openSettings(ctx, Settings.ACTION_HOME_SETTINGS) }
-                    ActionRow(Icons.Rounded.Settings, "Все настройки Android") { openSettings(ctx, Settings.ACTION_SETTINGS) }
-                }
-                else -> {
+                else -> { // О лаунчере
                     val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1.0" }
                     SRow("Версия") { T(ver, 16, Color.White.copy(0.8f)) }
                     SRow("Устройство") { T(Build.MODEL ?: "TV", 16, Color.White.copy(0.8f)) }
                     SRow("Android") { T(Build.VERSION.RELEASE ?: "", 16, Color.White.copy(0.8f)) }
-                    T("MENU или SETTINGS на пульте — Пункт управления. Удержание OK на иконке в Доке — убрать её.", 14,
-                        Color.White.copy(0.65f), maxLines = 3)
+                    T("MENU или SETTINGS на пульте — Пункт управления. Удержание OK на иконке в Доке — убрать её.", 14, Color.White.copy(0.65f), maxLines = 3)
                 }
             }
         }
@@ -148,3 +183,5 @@ private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit) {
         }
     }
 }
+
+

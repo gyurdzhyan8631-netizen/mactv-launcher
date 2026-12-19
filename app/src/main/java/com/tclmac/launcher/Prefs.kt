@@ -1,4 +1,4 @@
-package com.tclmac.launcher
+﻿package com.tclmac.launcher
 
 import android.content.Context
 import androidx.compose.runtime.getValue
@@ -22,6 +22,12 @@ class Prefs(ctx: Context) {
         private set
     var dock by mutableStateOf<List<String>?>(sp.getString("dock", null)?.split(",")?.filter { it.isNotBlank() })
         private set
+    var showWifi by mutableStateOf(sp.getBoolean("showWifi", true))
+        private set
+    var showClock by mutableStateOf(sp.getBoolean("showClock", true))
+        private set
+    var showDate by mutableStateOf(sp.getBoolean("showDate", true))
+        private set
 
     fun saveWallpaper(v: Int) { wallpaper = v; sp.edit().putInt("wall", v).apply() }
     fun saveDockSize(v: Int) { dockSize = v; sp.edit().putInt("dockSize", v).apply() }
@@ -35,4 +41,7 @@ class Prefs(ctx: Context) {
         if (v == null) e.remove("dock") else e.putString("dock", v.joinToString(","))
         e.apply()
     }
+    fun saveShowWifi(v: Boolean) { showWifi = v; sp.edit().putBoolean("showWifi", v).apply() }
+    fun saveShowClock(v: Boolean) { showClock = v; sp.edit().putBoolean("showClock", v).apply() }
+    fun saveShowDate(v: Boolean) { showDate = v; sp.edit().putBoolean("showDate", v).apply() }
 }
