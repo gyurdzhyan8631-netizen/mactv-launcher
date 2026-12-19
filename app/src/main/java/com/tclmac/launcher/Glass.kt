@@ -1,4 +1,4 @@
-package com.tclmac.launcher
+﻿package com.tclmac.launcher
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,6 +16,19 @@ import androidx.compose.ui.unit.dp
 
 val Accent = Color(0xFF0A84FF)
 val TclRed = Color(0xFFE4002B)
+val VpnGreen = Color(0xFF34D399)
+
+data class AccentTheme(val name: String, val color: Color)
+val Accents = listOf(
+    AccentTheme("Синий", Color(0xFF0A84FF)),
+    AccentTheme("Фиолетовый", Color(0xFF8B5CF6)),
+    AccentTheme("Бирюзовый", Color(0xFF2DD4BF)),
+    AccentTheme("Зелёный", Color(0xFF34C759)),
+    AccentTheme("Оранжевый", Color(0xFFFF9F0A)),
+    AccentTheme("Красный TCL", Color(0xFFE4002B))
+)
+
+fun accentFor(prefs: Prefs): Color = Accents.getOrNull(prefs.accent)?.color ?: Accent
 
 /** "Жидкое стекло": тонировка + вертикальный градиент + зеркальная кромка + тень. */
 fun Modifier.glass(shape: Shape, alpha: Float = 0.18f): Modifier = this

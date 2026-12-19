@@ -15,10 +15,13 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,8 +31,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +71,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SETTINGS) {
+        if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SETTINGS || keyCode == KeyEvent.KEYCODE_INFO) {
             val open = !ui.control
             ui.closeAll()
             ui.control = open
@@ -78,7 +83,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun LauncherRoot(act: MainActivity) {
-    // Рисуем в сетке 1280x720 dp независимо от плотности экрана ТВ
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val dens = Density(constraints.maxWidth / 1280f, 1f)
         CompositionLocalProvider(LocalDensity provides dens) {
@@ -100,6 +104,7 @@ fun LauncherScreen(act: MainActivity) {
     val dockPkgs = prefs.dock ?: defaults
     val appMap = remember(apps) { apps.associateBy { it.pkg } }
 
+    fun launch(pkg: String) { prefs.pushRecent(pkg); launchApp(ctx, pkg) }
     fun toggleDock(pkg: String) {
         prefs.saveDock(if (pkg in dockPkgs) dockPkgs - pkg else dockPkgs + pkg)
     }
@@ -129,15 +134,20 @@ fun LauncherScreen(act: MainActivity) {
         dockPkgs.mapNotNull { appMap[it] }.forEach { a ->
             add(DockEntry(a.pkg, a.label,
                 { m -> Image(bitmap = a.icon, contentDescription = null, modifier = m.clip(RoundedCornerShape(percent = 22))) },
-                { launchApp(ctx, a.pkg) },
+                { launch(a.pkg) },
                 { toggleDock(a.pkg) }))
         }
     }
     val right = listOf(
+        DockEntry("settings", "Настройки",
+            { m -> SpecialIcon(Icons.Rounded.Settings, listOf(Color(0xFF5AC8FA), Color(0xFF007AFF)), m) },
+            { ui.settings = true }),
         DockEntry("tune", "Пункт управления",
             { m -> SpecialIcon(Icons.Rounded.Tune, listOf(Color(0xFF8E8E93), Color(0xFF48484A)), m) },
             { ui.control = true })
     )
+
+    val recents = prefs.recents.mapNotNull { appMap[it] }.take(6)
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().blur(blurDp).focusProperties { canFocus = !anyOpen }) {
@@ -149,9 +159,28 @@ fun LauncherScreen(act: MainActivity) {
                 onControl = { ui.control = true },
                 modifier = Modifier.align(Alignment.TopCenter)
             )
-            if (prefs.widget) {
-                ClockWidget(prefs, Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 86.dp))
+
+            Column(Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 86.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (prefs.widget) {
+                    ClockWidget(prefs)
+                }
+                if (prefs.showQuickCard) {
+                    QuickActionsCard(prefs, onSettings = { ui.settings = true }, onControl = { ui.control = true })
+                }
+                if (prefs.showNetCard) {
+                    NetworkCard(prefs)
+                }
             }
+
+            if (recents.isNotEmpty()) {
+                RecentsRow(
+                    apps = recents,
+                    prefs = prefs,
+                    onOpen = { launch(it.pkg) },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 136.dp)
+                )
+            }
+
             Dock(left, right, prefs, dockFocus, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
         }
 
@@ -165,13 +194,13 @@ fun LauncherScreen(act: MainActivity) {
                     prefs,
                     onClose = { ui.control = false },
                     onLauncherSettings = { ui.settings = true },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 44.dp, end = 24.dp)
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 92.dp, end = 24.dp)
                 )
             }
         }
 
         AnimatedVisibility(ui.launchpad, enter = fadeIn() + scaleIn(initialScale = 1.08f), exit = fadeOut() + scaleOut(targetScale = 1.08f)) {
-            Launchpad(apps, dockPkgs, onClose = { ui.launchpad = false }, onToggleDock = { toggleDock(it) }, modifier = Modifier.fillMaxSize())
+            Launchpad(apps, dockPkgs, onClose = { ui.launchpad = false }, onToggleDock = { toggleDock(it) }, onLaunch = { launch(it.pkg) }, modifier = Modifier.fillMaxSize())
         }
 
         AnimatedVisibility(ui.settings, enter = fadeIn() + scaleIn(initialScale = 0.92f), exit = fadeOut() + scaleOut(targetScale = 0.92f)) {
@@ -181,6 +210,78 @@ fun LauncherScreen(act: MainActivity) {
                     onClose = { ui.settings = false },
                     onOpenLaunchpad = { ui.settings = false; ui.launchpad = true }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickActionsCard(prefs: Prefs, onSettings: () -> Unit, onControl: () -> Unit) {
+    val ctx = LocalContext.current
+    Row(
+        Modifier.glass(RoundedCornerShape(22.dp), prefs.glass).padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        QuickChip("Настройки", Icons.Rounded.Settings) { onSettings() }
+        QuickChip("Пульт", Icons.Rounded.Tune) { onControl() }
+        QuickChip("Питание", Icons.Rounded.PowerSettingsNew) { openSettings(ctx, "android.settings.ACTION_POWER_MENU") }
+    }
+}
+
+@Composable
+private fun QuickChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    FocusBox(onClick = onClick, shape = RoundedCornerShape(14.dp), base = Color.White.copy(0.10f)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(icon, null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(Color.White))
+            Spacer(Modifier.width(8.dp))
+            T(label, 13, Color.White, FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+private fun NetworkCard(prefs: Prefs) {
+    val ctx = LocalContext.current
+    val now by rememberNow()
+    val net = remember(now.time / 15000) { networkLabel(ctx) }
+    val vpn = remember(now.time / 15000) { isVpnActive(ctx) }
+    val online = remember(now.time / 15000) { isOnline(ctx) }
+    Row(
+        Modifier.widthIn(min = 280.dp).glass(RoundedCornerShape(22.dp), prefs.glass).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(10.dp).background(
+                when {
+                    vpn -> Color(0xFF34D399)
+                    online -> Color(0xFF7DD3FC)
+                    else -> Color(0xFFFF6B6B)
+                }, RoundedCornerShape(50)
+            )
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            T(if (vpn) "Защита активна" else "Сеть", 13, Color.White.copy(0.72f))
+            T(net, 16, if (vpn) Color(0xFFB9F6CA) else Color.White, FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun RecentsRow(apps: List<AppEntry>, prefs: Prefs, onOpen: (AppEntry) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.glass(RoundedCornerShape(24.dp), prefs.glass).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        T("Недавние", 13, Color.White.copy(0.75f), FontWeight.Medium)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            apps.forEach { app ->
+                FocusBox(onClick = { onOpen(app) }, shape = RoundedCornerShape(16.dp), base = Color.White.copy(0.08f)) {
+                    Column(Modifier.width(96.dp).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(percent = 22)))
+                        Spacer(Modifier.height(6.dp))
+                        T(app.label, 11, Color.White, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    }
+                }
             }
         }
     }

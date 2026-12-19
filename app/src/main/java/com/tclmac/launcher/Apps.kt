@@ -1,9 +1,11 @@
-package com.tclmac.launcher
+﻿package com.tclmac.launcher
 
+import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -59,6 +61,19 @@ fun openSettings(ctx: Context, action: String) {
     }
 }
 
+fun requestDefaultLauncher(ctx: Context) {
+    try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = ctx.getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+                ctx.startActivity(rm.createRequestRoleIntent(RoleManager.ROLE_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            }
+        }
+    } catch (_: Exception) { }
+    openSettings(ctx, Settings.ACTION_HOME_SETTINGS)
+}
+
 fun isOnline(ctx: Context): Boolean = try {
     val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     val c = cm.getNetworkCapabilities(cm.activeNetwork)
@@ -69,4 +84,38 @@ fun isWifi(ctx: Context): Boolean = try {
     val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     val c = cm.getNetworkCapabilities(cm.activeNetwork)
     c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+} catch (_: Exception) { false }
+
+fun isEthernet(ctx: Context): Boolean = try {
+    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val c = cm.getNetworkCapabilities(cm.activeNetwork)
+    c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+} catch (_: Exception) { false }
+
+fun isVpnActive(ctx: Context): Boolean = try {
+    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val n = cm.activeNetwork ?: return false
+    val c = cm.getNetworkCapabilities(n) ?: return false
+    c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+} catch (_: Exception) { false }
+
+fun networkLabel(ctx: Context): String = when {
+    isVpnActive(ctx) && isWifi(ctx) -> "Wi-Fi + VPN"
+    isVpnActive(ctx) && isEthernet(ctx) -> "Ethernet + VPN"
+    isVpnActive(ctx) -> "VPN подключён"
+    isWifi(ctx) -> "Wi-Fi подключён"
+    isEthernet(ctx) -> "Ethernet подключён"
+    isOnline(ctx) -> "Сеть подключена"
+    else -> "Нет сети"
+}
+
+fun isDefaultLauncher(ctx: Context): Boolean = try {
+    val rm = ctx.getSystemService(RoleManager::class.java)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
+        rm.isRoleHeld(RoleManager.ROLE_HOME)
+    } else {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val r = ctx.packageManager.resolveActivity(i, 0)
+        r?.activityInfo?.packageName == ctx.packageName
+    }
 } catch (_: Exception) { false }

@@ -64,7 +64,7 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
                         .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
                     shape = RoundedCornerShape(10.dp),
                     highlight = false,
-                    base = if (section == i) Accent else Color.Transparent
+                    base = if (section == i) accentFor(prefs) else Color.Transparent
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(
@@ -90,10 +90,22 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
                                         Modifier.padding(3.dp).size(70.dp, 44.dp).clip(RoundedCornerShape(8.dp))
                                             .then(
                                                 if (f) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp))
-                                                else if (sel) Modifier.border(2.dp, Accent, RoundedCornerShape(8.dp))
+                                                else if (sel) Modifier.border(2.dp, accentFor(prefs), RoundedCornerShape(8.dp))
                                                 else Modifier
                                             )
                                     ) { Wallpaper(i, Modifier.fillMaxSize()) }
+                                }
+                            }
+                        }
+                    }
+                    SRow("Акцентный цвет") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Accents.forEachIndexed { i, a ->
+                                FocusBox(onClick = { prefs.saveAccent(i) }, shape = CircleShape, highlight = false) { f ->
+                                    Box(
+                                        Modifier.padding(2.dp).size(28.dp).background(a.color, CircleShape)
+                                            .then(if (f || prefs.accent == i) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
+                                    )
                                 }
                             }
                         }
@@ -107,16 +119,22 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
                     SRow("Показывать часы") { GlassSwitch(prefs.showClock) { prefs.saveShowClock(it) } }
                     SRow("Показывать дату") { GlassSwitch(prefs.showDate) { prefs.saveShowDate(it) } }
                     SRow("Показывать Wi-Fi") { GlassSwitch(prefs.showWifi) { prefs.saveShowWifi(it) } }
+                    SRow("Показывать VPN-индикатор") { GlassSwitch(prefs.showVpn) { prefs.saveShowVpn(it) } }
                     SRow("Формат 24 часа") { GlassSwitch(prefs.clock24) { prefs.saveClock24(it) } }
-                    T("Строка состояния — это стеклянная капсула справа сверху (часы, дата, Wi-Fi, кнопки).", 13, Color.White.copy(0.65f), maxLines = 3)
+                    T("При активном VPN в капсуле появляется зелёная метка VPN. Это помогает видеть защиту сразу.", 13, Color.White.copy(0.65f), maxLines = 3)
                 }
                 2 -> { // Главный экран
+                    val isDef = isDefaultLauncher(ctx)
+                    SRow("Статус лаунчера") { T(if (isDef) "Выбран по умолчанию" else "Не выбран", 15, if (isDef) Color(0xFFB9F6CA) else Color(0xFFFFD08A), FontWeight.Medium) }
                     SRow("Виджет часов на столе") { GlassSwitch(prefs.widget) { prefs.saveWidget(it) } }
+                    SRow("Карточка быстрых действий") { GlassSwitch(prefs.showQuickCard) { prefs.saveShowQuickCard(it) } }
+                    SRow("Карточка сети / VPN") { GlassSwitch(prefs.showNetCard) { prefs.saveShowNetCard(it) } }
                     SRow("Размер иконок в доке") {
                         GlassSlider((prefs.dockSize - 48) / 40f, { prefs.saveDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
                     }
                     ActionRow(Icons.Rounded.Dock, "Сбросить Док по умолчанию") { prefs.saveDock(null) }
-                    ActionRow(Icons.Rounded.Home, "Лаунчер по умолчанию") { openSettings(ctx, Settings.ACTION_HOME_SETTINGS) }
+                    ActionRow(Icons.Rounded.DeleteOutline, "Очистить недавние приложения") { prefs.clearRecents() }
+                    ActionRow(Icons.Rounded.Home, "Выбрать лаунчер по умолчанию") { requestDefaultLauncher(ctx) }
                 }
                 3 -> { // Обновление
                     val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1.0" }
@@ -131,9 +149,11 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
                     ActionRow(Icons.Rounded.Public, "Настройки сети") { openSettings(ctx, Settings.ACTION_WIRELESS_SETTINGS) }
                 }
                 5 -> { // VPN
+                    val vpn = isVpnActive(ctx)
+                    SRow("Статус VPN") { T(if (vpn) "Подключён (защита активна)" else "Не подключён", 15, if (vpn) Color(0xFFB9F6CA) else Color.White.copy(0.85f), FontWeight.Medium) }
                     ActionRow(Icons.Rounded.VpnKey, "Настройки VPN") { openSettings(ctx, "android.settings.VPN_SETTINGS") }
                     ActionRow(Icons.Rounded.Public, "Сеть и интернет") { openSettings(ctx, Settings.ACTION_WIRELESS_SETTINGS) }
-                    T("VPN настраивается в системе Android TV. Если VPN-приложение установлено, откройте его из Launchpad.", 13, Color.White.copy(0.65f), maxLines = 3)
+                    T("Когда VPN активен, в верхней капсуле горит зелёная метка VPN и индикатор сети становится зелёным.", 13, Color.White.copy(0.65f), maxLines = 3)
                 }
                 6 -> { // Bluetooth
                     ActionRow(Icons.Rounded.Bluetooth, "Настройки Bluetooth") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
@@ -183,5 +203,12 @@ private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit) {
         }
     }
 }
+
+
+
+
+
+
+
 
 

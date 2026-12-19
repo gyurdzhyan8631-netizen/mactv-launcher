@@ -1,4 +1,4 @@
-package com.tclmac.launcher
+﻿package com.tclmac.launcher
 
 import android.content.Context
 import android.media.AudioManager
@@ -29,25 +29,40 @@ fun ControlCenter(prefs: Prefs, onClose: () -> Unit, onLauncherSettings: () -> U
     val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val maxVol = remember { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
     var vol by remember { mutableFloatStateOf(am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol) }
-    val wifi = remember { isWifi(ctx) }
-    val online = remember { isOnline(ctx) }
+    val now by rememberNow()
+    val wifi = remember(now.time / 15000) { isWifi(ctx) }
+    val vpn = remember(now.time / 15000) { isVpnActive(ctx) }
+    val online = remember(now.time / 15000) { isOnline(ctx) }
+    val net = remember(now.time / 15000) { networkLabel(ctx) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(200); runCatching { first.requestFocus() } }
 
     fun go(action: String) { onClose(); openSettings(ctx, action) }
 
     Column(
-        modifier.width(410.dp).glass(RoundedCornerShape(30.dp), prefs.glass + 0.06f).padding(16.dp),
+        modifier.width(430.dp).glass(RoundedCornerShape(30.dp), prefs.glass + 0.06f).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                T("Пункт управления", 18, Color.White, FontWeight.SemiBold)
+                T(net, 12, if (vpn) Color(0xFFB9F6CA) else Color.White.copy(0.7f))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(if (vpn) Color(0xFF34D399) else if (online) Color(0xFF7DD3FC) else Color(0xFFFF6B6B), CircleShape))
+                Spacer(Modifier.width(8.dp))
+                T(if (vpn) "VPN активен" else if (online) "Онлайн" else "Офлайн", 12, Color.White.copy(0.85f))
+            }
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Rounded.Wifi, "Wi-Fi", if (wifi) "Подключено" else "Не подключено", wifi,
                 { go(Settings.ACTION_WIFI_SETTINGS) }, Modifier.focusRequester(first))
-            Tile(Icons.Rounded.Bluetooth, "Bluetooth", "Устройства", false, { go(Settings.ACTION_BLUETOOTH_SETTINGS) })
+            Tile(Icons.Rounded.VpnKey, "VPN", if (vpn) "Подключён" else "Выключен", vpn,
+                { go("android.settings.VPN_SETTINGS") }, activeColor = Color(0xFF22C55E))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(Icons.Rounded.Public, "Сеть", if (online) "Онлайн" else "Нет интернета", online,
-                { go(Settings.ACTION_WIRELESS_SETTINGS) })
+            Tile(Icons.Rounded.Bluetooth, "Bluetooth", "Устройства", false, { go(Settings.ACTION_BLUETOOTH_SETTINGS) })
             Tile(Icons.Rounded.Tv, "Экран", "Изображение", false, { go(Settings.ACTION_DISPLAY_SETTINGS) })
         }
         Row(
@@ -78,17 +93,17 @@ fun ControlCenter(prefs: Prefs, onClose: () -> Unit, onLauncherSettings: () -> U
 @Composable
 private fun RowScope.Tile(
     icon: ImageVector, title: String, sub: String, active: Boolean,
-    onClick: () -> Unit, modifier: Modifier = Modifier
+    onClick: () -> Unit, modifier: Modifier = Modifier, activeColor: Color = Accent
 ) {
     FocusBox(
         onClick = onClick,
-        modifier = modifier.weight(1f).height(72.dp),
+        modifier = modifier.weight(1f).height(74.dp),
         shape = RoundedCornerShape(22.dp),
         base = Color.White.copy(0.14f)
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(38.dp).background(if (active) Accent else Color.White.copy(0.22f), CircleShape),
+                Modifier.size(40.dp).background(if (active) activeColor else Color.White.copy(0.22f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -99,8 +114,9 @@ private fun RowScope.Tile(
             Spacer(Modifier.width(10.dp))
             Column {
                 T(title, 15, Color.White, FontWeight.SemiBold)
-                T(sub, 12, Color.White.copy(0.7f))
+                T(sub, 12, if (active && activeColor == Color(0xFF22C55E)) Color(0xFFB9F6CA) else Color.White.copy(0.7f))
             }
         }
     }
 }
+

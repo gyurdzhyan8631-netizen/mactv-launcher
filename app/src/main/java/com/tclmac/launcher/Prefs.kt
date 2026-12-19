@@ -28,6 +28,16 @@ class Prefs(ctx: Context) {
         private set
     var showDate by mutableStateOf(sp.getBoolean("showDate", true))
         private set
+    var showVpn by mutableStateOf(sp.getBoolean("showVpn", true))
+        private set
+    var showQuickCard by mutableStateOf(sp.getBoolean("showQuickCard", true))
+        private set
+    var showNetCard by mutableStateOf(sp.getBoolean("showNetCard", true))
+        private set
+    var accent by mutableStateOf(sp.getInt("accent", 0))
+        private set
+    var recents by mutableStateOf(sp.getString("recents", "")!!.split(",").filter { it.isNotBlank() })
+        private set
 
     fun saveWallpaper(v: Int) { wallpaper = v; sp.edit().putInt("wall", v).apply() }
     fun saveDockSize(v: Int) { dockSize = v; sp.edit().putInt("dockSize", v).apply() }
@@ -44,4 +54,14 @@ class Prefs(ctx: Context) {
     fun saveShowWifi(v: Boolean) { showWifi = v; sp.edit().putBoolean("showWifi", v).apply() }
     fun saveShowClock(v: Boolean) { showClock = v; sp.edit().putBoolean("showClock", v).apply() }
     fun saveShowDate(v: Boolean) { showDate = v; sp.edit().putBoolean("showDate", v).apply() }
+    fun saveShowVpn(v: Boolean) { showVpn = v; sp.edit().putBoolean("showVpn", v).apply() }
+    fun saveShowQuickCard(v: Boolean) { showQuickCard = v; sp.edit().putBoolean("showQuickCard", v).apply() }
+    fun saveShowNetCard(v: Boolean) { showNetCard = v; sp.edit().putBoolean("showNetCard", v).apply() }
+    fun saveAccent(v: Int) { accent = v; sp.edit().putInt("accent", v).apply() }
+    fun pushRecent(pkg: String) {
+        val list = (listOf(pkg) + recents.filter { it != pkg }).take(10)
+        recents = list
+        sp.edit().putString("recents", list.joinToString(",")).apply()
+    }
+    fun clearRecents() { recents = emptyList(); sp.edit().remove("recents").apply() }
 }
