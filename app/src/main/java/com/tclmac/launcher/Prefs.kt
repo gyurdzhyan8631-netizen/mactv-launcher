@@ -28,7 +28,7 @@ class Prefs(ctx: Context) {
         private set
     var showCell by mutableStateOf(sp.getBoolean("showCell", true))
         private set
-    // Сохранены для совместимости со старыми настройками (в капсуле теперь только VPN / Wi-Fi / 5G).
+    // ���࠭��� ��� ᮢ���⨬��� � ���묨 ����ன���� (� ����㫥 ⥯��� ⮫쪮 VPN / Wi-Fi / 5G).
     var showClock by mutableStateOf(sp.getBoolean("showClock", true))
         private set
     var showDate by mutableStateOf(sp.getBoolean("showDate", true))
@@ -40,6 +40,10 @@ class Prefs(ctx: Context) {
     var accent by mutableStateOf(sp.getInt("accent", 0))
         private set
     var recents by mutableStateOf(sp.getString("recents", "")!!.split(",").filter { it.isNotBlank() })
+        private set
+    var liveSky by mutableStateOf(sp.getBoolean("liveSky", true))
+        private set
+    var weatherEnabled by mutableStateOf(sp.getBoolean("weatherEnabled", true))
         private set
 
     fun saveWallpaper(v: Int) { wallpaper = v; sp.edit().putInt("wall", v).apply() }
@@ -62,6 +66,8 @@ class Prefs(ctx: Context) {
     fun saveShowQuickCard(v: Boolean) { showQuickCard = v; sp.edit().putBoolean("showQuickCard", v).apply() }
     fun saveShowNetCard(v: Boolean) { showNetCard = v; sp.edit().putBoolean("showNetCard", v).apply() }
     fun saveAccent(v: Int) { accent = v; sp.edit().putInt("accent", v).apply() }
+    fun saveLiveSky(v: Boolean) { liveSky = v; sp.edit().putBoolean("liveSky", v).apply() }
+    fun saveWeatherEnabled(v: Boolean) { weatherEnabled = v; sp.edit().putBoolean("weatherEnabled", v).apply() }
     fun pushRecent(pkg: String) {
         val list = (listOf(pkg) + recents.filter { it != pkg }).take(10)
         recents = list

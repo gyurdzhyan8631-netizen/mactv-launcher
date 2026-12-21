@@ -1,10 +1,14 @@
 ﻿package com.tclmac.launcher
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -36,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -66,7 +71,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        ui.closeAll() // кнопка Home
+        ui.closeAll() // ������ Home
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -95,6 +100,27 @@ fun LauncherScreen(act: MainActivity) {
     val ctx = LocalContext.current
     val prefs = act.prefs
     val ui = act.ui
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { /* no-op: LiveSky falls back gracefully */ }
+
+    LaunchedEffect(prefs.liveSky) {
+        if (prefs.liveSky) {
+            val fine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!fine && !coarse) {
+                runCatching {
+                    locationPermissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                            Manifest.permission.ACCESS_FINE_LOCATION
+                        )
+                    )
+                }
+            }
+        }
+    }
 
     var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
     LaunchedEffect(act.tick) { apps = withContext(Dispatchers.Default) { loadApps(ctx) } }
@@ -138,10 +164,10 @@ fun LauncherScreen(act: MainActivity) {
         }
     }
     val right = listOf(
-        DockEntry("settings", "Настройки",
+        DockEntry("settings", "����ன��",
             { m -> SpecialIcon(Icons.Rounded.Settings, listOf(Color(0xFF5AC8FA), Color(0xFF007AFF)), m) },
             { ui.settings = true }),
-        DockEntry("tune", "Пункт управления",
+        DockEntry("tune", "�㭪� �ࠢ�����",
             { m -> SpecialIcon(Icons.Rounded.Tune, listOf(Color(0xFF8E8E93), Color(0xFF48484A)), m) },
             { ui.control = true })
     )
@@ -150,10 +176,10 @@ fun LauncherScreen(act: MainActivity) {
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().blur(blurDp).focusProperties { canFocus = !anyOpen }) {
-            Wallpaper(prefs.wallpaper)
+            if (prefs.liveSky) LiveSkyWallpaper(prefs) else Wallpaper(prefs.wallpaper)
             MenuBar(prefs, modifier = Modifier.align(Alignment.TopCenter))
 
-            // На главном экране только крупные часы. Карточек под часами больше нет.
+            // �� ������� ��࠭� ⮫쪮 ��㯭� ���. ����祪 ��� �ᠬ� ����� ���.
             if (prefs.widget) {
                 ClockWidget(prefs, Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 86.dp))
             }
@@ -212,7 +238,7 @@ fun LauncherScreen(act: MainActivity) {
 @Composable
 private fun RecentsRow(apps: List<AppEntry>, prefs: Prefs, onOpen: (AppEntry) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.glass(RoundedCornerShape(24.dp), prefs.glass).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        T("Недавние", 13, Color.White.copy(0.75f), FontWeight.Medium)
+        T("��������", 13, Color.White.copy(0.75f), FontWeight.Medium)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             apps.forEach { app ->
@@ -227,3 +253,4 @@ private fun RecentsRow(apps: List<AppEntry>, prefs: Prefs, onOpen: (AppEntry) ->
         }
     }
 }
+

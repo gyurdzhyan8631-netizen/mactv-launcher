@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.VpnKey
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -101,10 +101,12 @@ fun MenuBar(
                     online -> Color.White
                     else -> Color.White.copy(0.4f)
                 }
-                Image(
-                    imageVector = Icons.Rounded.Wifi, contentDescription = null,
-                    modifier = Modifier.padding(horizontal = 6.dp).size(20.dp),
-                    colorFilter = ColorFilter.tint(wifiColor)
+                T(
+                    "WiFi",
+                    14,
+                    wifiColor,
+                    FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 6.dp)
                 )
             }
 
@@ -127,8 +129,21 @@ fun ClockWidget(prefs: Prefs, modifier: Modifier = Modifier) {
     val now by rememberNow()
     val t = remember(prefs.clock24) { SimpleDateFormat(if (prefs.clock24) "HH:mm" else "h:mm", Locale("ru")) }
     val d = remember { SimpleDateFormat("EEEE, d MMMM", Locale("ru")) }
-    Column(modifier.glass(RoundedCornerShape(28.dp), prefs.glass).padding(horizontal = 32.dp, vertical = 22.dp)) {
-        T(t.format(now), 104, Color.White, FontWeight.Light)
-        T(d.format(now).replaceFirstChar { it.uppercase() }, 20, Color.White.copy(0.85f))
+    Column(modifier) {
+        T(
+            t.format(now),
+            116,
+            Color.White.copy(0.92f),
+            FontWeight.Thin,
+            spacing = 2.sp
+        )
+        Spacer(Modifier.height(6.dp))
+        T(
+            d.format(now).uppercase(Locale("ru")),
+            18,
+            Color.White.copy(0.78f),
+            FontWeight.Medium,
+            spacing = 3.sp
+        )
     }
 }

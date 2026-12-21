@@ -104,30 +104,36 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
                             T("Обои выбираются в отдельном разделе «Обои».", 13, Color.White.copy(0.65f), maxLines = 2)
                         }
                         1 -> { // Обои
-                            SRow("Выбрано") {
-                                T(Walls.getOrNull(prefs.wallpaper)?.name ?: "—", 15, accentFor(prefs), FontWeight.SemiBold)
-                            }
-                            Crossfade(targetState = prefs.wallpaper, label = "wallpaperPreview") { i ->
-                                Wallpaper(i, Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp)))
-                            }
-                            SRow("Все обои") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Walls.indices.forEach { i ->
-                                        FocusBox(onClick = { prefs.saveWallpaper(i) }, shape = RoundedCornerShape(10.dp), highlight = false) { f ->
-                                            val sel = prefs.wallpaper == i
-                                            Box(
-                                                Modifier.padding(3.dp).size(86.dp, 54.dp).clip(RoundedCornerShape(8.dp))
-                                                    .then(
-                                                        if (f) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp))
-                                                        else if (sel) Modifier.border(2.dp, accentFor(prefs), RoundedCornerShape(8.dp))
-                                                        else Modifier
-                                                    )
-                                            ) { Wallpaper(i, Modifier.fillMaxSize()) }
+                            SRow("Живое небо (GPS + погода)") { GlassSwitch(prefs.liveSky) { prefs.saveLiveSky(it) } }
+                            SRow("Учитывать погоду") { GlassSwitch(prefs.weatherEnabled) { prefs.saveWeatherEnabled(it) } }
+                            if (prefs.liveSky) {
+                                T("Фон меняется по времени суток, положению солнца и погоде (Open-Meteo). При отказе в GPS используется локальное время.", 13, Color.White.copy(0.65f), maxLines = 3)
+                            } else {
+                                SRow("Обои") {
+                                    T(Walls.getOrNull(prefs.wallpaper)?.name ?: "-", 15, accentFor(prefs), FontWeight.SemiBold)
+                                }
+                                Crossfade(targetState = prefs.wallpaper, label = "wallpaperPreview") { i ->
+                                    Wallpaper(i, Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp)))
+                                }
+                                SRow("Выбор") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Walls.indices.forEach { i ->
+                                            FocusBox(onClick = { prefs.saveWallpaper(i) }, shape = RoundedCornerShape(10.dp), highlight = false) { f ->
+                                                val sel = prefs.wallpaper == i
+                                                Box(
+                                                    Modifier.padding(3.dp).size(86.dp, 54.dp).clip(RoundedCornerShape(8.dp))
+                                                        .then(
+                                                            if (f) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp))
+                                                            else if (sel) Modifier.border(2.dp, accentFor(prefs), RoundedCornerShape(8.dp))
+                                                            else Modifier
+                                                        )
+                                                ) { Wallpaper(i, Modifier.fillMaxSize()) }
+                                            }
                                         }
                                     }
                                 }
+                                T("Нажмите OK на превью - фон применится сразу. Включите \"Живое небо\" для автоматического фона.", 13, Color.White.copy(0.65f), maxLines = 2)
                             }
-                            T("Нажмите OK на превью — обои применятся плавно.", 13, Color.White.copy(0.65f), maxLines = 2)
                         }
                         2 -> { // Строка состояния
                             SRow("Показывать Wi-Fi") { GlassSwitch(prefs.showWifi) { prefs.saveShowWifi(it) } }
