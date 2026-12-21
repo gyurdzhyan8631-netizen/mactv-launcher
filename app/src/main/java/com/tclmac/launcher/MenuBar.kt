@@ -31,9 +31,6 @@ import java.util.Locale
 @Composable
 fun MenuBar(
     prefs: Prefs,
-    onLaunchpad: () -> Unit,
-    onSettings: () -> Unit,
-    onControl: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current

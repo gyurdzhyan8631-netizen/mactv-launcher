@@ -151,13 +151,7 @@ fun LauncherScreen(act: MainActivity) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().blur(blurDp).focusProperties { canFocus = !anyOpen }) {
             Wallpaper(prefs.wallpaper)
-            MenuBar(
-                prefs,
-                onLaunchpad = { ui.launchpad = true },
-                onSettings = { ui.settings = true },
-                onControl = { ui.control = true },
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            MenuBar(prefs, modifier = Modifier.align(Alignment.TopCenter))
 
             // На главном экране только крупные часы. Карточек под часами больше нет.
             if (prefs.widget) {
