@@ -24,11 +24,14 @@ class Prefs(ctx: Context) {
         private set
     var showWifi by mutableStateOf(sp.getBoolean("showWifi", true))
         private set
+    var showVpn by mutableStateOf(sp.getBoolean("showVpn", true))
+        private set
+    var showCell by mutableStateOf(sp.getBoolean("showCell", true))
+        private set
+    // Сохранены для совместимости со старыми настройками (в капсуле теперь только VPN / Wi-Fi / 5G).
     var showClock by mutableStateOf(sp.getBoolean("showClock", true))
         private set
     var showDate by mutableStateOf(sp.getBoolean("showDate", true))
-        private set
-    var showVpn by mutableStateOf(sp.getBoolean("showVpn", true))
         private set
     var showQuickCard by mutableStateOf(sp.getBoolean("showQuickCard", true))
         private set
@@ -52,9 +55,10 @@ class Prefs(ctx: Context) {
         e.apply()
     }
     fun saveShowWifi(v: Boolean) { showWifi = v; sp.edit().putBoolean("showWifi", v).apply() }
+    fun saveShowVpn(v: Boolean) { showVpn = v; sp.edit().putBoolean("showVpn", v).apply() }
+    fun saveShowCell(v: Boolean) { showCell = v; sp.edit().putBoolean("showCell", v).apply() }
     fun saveShowClock(v: Boolean) { showClock = v; sp.edit().putBoolean("showClock", v).apply() }
     fun saveShowDate(v: Boolean) { showDate = v; sp.edit().putBoolean("showDate", v).apply() }
-    fun saveShowVpn(v: Boolean) { showVpn = v; sp.edit().putBoolean("showVpn", v).apply() }
     fun saveShowQuickCard(v: Boolean) { showQuickCard = v; sp.edit().putBoolean("showQuickCard", v).apply() }
     fun saveShowNetCard(v: Boolean) { showNetCard = v; sp.edit().putBoolean("showNetCard", v).apply() }
     fun saveAccent(v: Int) { accent = v; sp.edit().putInt("accent", v).apply() }

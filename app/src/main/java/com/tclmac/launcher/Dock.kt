@@ -1,6 +1,13 @@
 package com.tclmac.launcher
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -77,7 +84,11 @@ fun Dock(
                 }
                 val d = if (!prefs.magnify || focusedIdx < 0) 99 else abs(i - focusedIdx)
                 val scale = when (d) { 0 -> 1.55f; 1 -> 1.28f; 2 -> 1.1f; else -> 1f }
-                val size by animateDpAsState((base * scale).dp, tween(120), label = "dock")
+                val size by animateDpAsState(
+                    (base * scale).dp,
+                    spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+                    label = "dock"
+                )
                 DockIcon(
                     e, size,
                     onFocus = { f -> if (f) focusedIdx = i else if (focusedIdx == i) focusedIdx = -1 },
@@ -98,7 +109,11 @@ private fun DockIcon(e: DockEntry, size: Dp, onFocus: (Boolean) -> Unit, modifie
             .combinedClickable(onClick = e.onClick, onLongClick = e.onLong)
     ) {
         e.icon(Modifier.fillMaxSize())
-        if (focused) {
+        AnimatedVisibility(
+            focused,
+            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.9f, animationSpec = tween(120))
+        ) {
             Box(
                 Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = (-38).dp)
                     .clip(RoundedCornerShape(9.dp)).background(Color.Black.copy(0.6f))

@@ -2,6 +2,7 @@
 
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +35,7 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
     LaunchedEffect(Unit) { delay(250); runCatching { first.requestFocus() } }
     val items = listOf(
         Section("Персонализация", Icons.Rounded.Palette),
+        Section("Обои", Icons.Rounded.Image),
         Section("Строка состояния", Icons.Rounded.ViewAgenda),
         Section("Главный экран", Icons.Rounded.Home),
         Section("Обновление", Icons.Rounded.SystemUpdate),
@@ -79,101 +81,112 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             T(items[section].name, 26, Color.White, FontWeight.Bold)
-            when (section) {
-                0 -> { // Персонализация
-                    SRow("Обои") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Walls.forEachIndexed { i, _ ->
-                                FocusBox(onClick = { prefs.saveWallpaper(i) }, shape = RoundedCornerShape(10.dp), highlight = false) { f ->
-                                    val sel = prefs.wallpaper == i
-                                    Box(
-                                        Modifier.padding(3.dp).size(70.dp, 44.dp).clip(RoundedCornerShape(8.dp))
-                                            .then(
-                                                if (f) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp))
-                                                else if (sel) Modifier.border(2.dp, accentFor(prefs), RoundedCornerShape(8.dp))
-                                                else Modifier
+            Crossfade(targetState = section, label = "settingsContent") { s ->
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    when (s) {
+                        0 -> { // Персонализация
+                            SRow("Акцентный цвет") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Accents.forEachIndexed { i, a ->
+                                        FocusBox(onClick = { prefs.saveAccent(i) }, shape = CircleShape, highlight = false) { f ->
+                                            Box(
+                                                Modifier.padding(2.dp).size(28.dp).background(a.color, CircleShape)
+                                                    .then(if (f || prefs.accent == i) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
                                             )
-                                    ) { Wallpaper(i, Modifier.fillMaxSize()) }
+                                        }
+                                    }
                                 }
                             }
+                            SRow("Прозрачность стекла") {
+                                GlassSlider((prefs.glass - 0.06f) / 0.28f, { prefs.saveGlass(0.06f + it * 0.28f) }, Modifier.width(220.dp))
+                            }
+                            SRow("Увеличение иконок в доке") { GlassSwitch(prefs.magnify) { prefs.saveMagnify(it) } }
+                            T("Обои выбираются в отдельном разделе «Обои».", 13, Color.White.copy(0.65f), maxLines = 2)
                         }
-                    }
-                    SRow("Акцентный цвет") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Accents.forEachIndexed { i, a ->
-                                FocusBox(onClick = { prefs.saveAccent(i) }, shape = CircleShape, highlight = false) { f ->
-                                    Box(
-                                        Modifier.padding(2.dp).size(28.dp).background(a.color, CircleShape)
-                                            .then(if (f || prefs.accent == i) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
-                                    )
+                        1 -> { // Обои
+                            SRow("Выбрано") {
+                                T(Walls.getOrNull(prefs.wallpaper)?.name ?: "—", 15, accentFor(prefs), FontWeight.SemiBold)
+                            }
+                            Crossfade(targetState = prefs.wallpaper, label = "wallpaperPreview") { i ->
+                                Wallpaper(i, Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp)))
+                            }
+                            SRow("Все обои") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Walls.indices.forEach { i ->
+                                        FocusBox(onClick = { prefs.saveWallpaper(i) }, shape = RoundedCornerShape(10.dp), highlight = false) { f ->
+                                            val sel = prefs.wallpaper == i
+                                            Box(
+                                                Modifier.padding(3.dp).size(86.dp, 54.dp).clip(RoundedCornerShape(8.dp))
+                                                    .then(
+                                                        if (f) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp))
+                                                        else if (sel) Modifier.border(2.dp, accentFor(prefs), RoundedCornerShape(8.dp))
+                                                        else Modifier
+                                                    )
+                                            ) { Wallpaper(i, Modifier.fillMaxSize()) }
+                                        }
+                                    }
                                 }
                             }
+                            T("Нажмите OK на превью — обои применятся плавно.", 13, Color.White.copy(0.65f), maxLines = 2)
+                        }
+                        2 -> { // Строка состояния
+                            SRow("Показывать Wi-Fi") { GlassSwitch(prefs.showWifi) { prefs.saveShowWifi(it) } }
+                            SRow("Показывать VPN") { GlassSwitch(prefs.showVpn) { prefs.saveShowVpn(it) } }
+                            SRow("Показывать 5G") { GlassSwitch(prefs.showCell) { prefs.saveShowCell(it) } }
+                            SRow("Формат 24 часа") { GlassSwitch(prefs.clock24) { prefs.saveClock24(it) } }
+                            T("В верхней капсуле только VPN, Wi-Fi и 5G. Launchpad и настройки — в доке, пункт управления — по MENU/SETTINGS.", 13, Color.White.copy(0.65f), maxLines = 3)
+                        }
+                        3 -> { // Главный экран
+                            val isDef = isDefaultLauncher(ctx)
+                            SRow("Статус лаунчера") { T(if (isDef) "Выбран по умолчанию" else "Не выбран", 15, if (isDef) Color(0xFFB9F6CA) else Color(0xFFFFD08A), FontWeight.Medium) }
+                            SRow("Виджет часов на столе") { GlassSwitch(prefs.widget) { prefs.saveWidget(it) } }
+                            SRow("Размер иконок в доке") {
+                                GlassSlider((prefs.dockSize - 48) / 40f, { prefs.saveDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
+                            }
+                            ActionRow(Icons.Rounded.Dock, "Сбросить Док по умолчанию") { prefs.saveDock(null) }
+                            ActionRow(Icons.Rounded.DeleteOutline, "Очистить недавние приложения") { prefs.clearRecents() }
+                            ActionRow(Icons.Rounded.Home, "Выбрать лаунчер по умолчанию") { requestDefaultLauncher(ctx) }
+                        }
+                        4 -> { // Обновление
+                            val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1.0" }
+                            SRow("Текущая версия") { T(ver, 16, Color.White.copy(0.85f)) }
+                            ActionRow(Icons.Rounded.SystemUpdate, "Открыть Google Play / обновления") { openSettings(ctx, "android.settings.SYSTEM_UPDATE_SETTINGS") }
+                            ActionRow(Icons.Rounded.Info, "Об устройстве") { openSettings(ctx, Settings.ACTION_DEVICE_INFO_SETTINGS) }
+                            T("Новые версии лаунчера выходят в Releases на GitHub. Обновление ставится поверх после удаления старой версии (подпись debug).", 13, Color.White.copy(0.65f), maxLines = 3)
+                        }
+                        5 -> { // Wi-Fi
+                            SRow("Статус") { T(if (isWifi(ctx)) "Подключено по Wi-Fi" else if (isOnline(ctx)) "Сеть есть" else "Нет сети", 15, Color.White.copy(0.85f)) }
+                            ActionRow(Icons.Rounded.Wifi, "Настройки Wi-Fi") { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) }
+                            ActionRow(Icons.Rounded.Public, "Настройки сети") { openSettings(ctx, Settings.ACTION_WIRELESS_SETTINGS) }
+                        }
+                        6 -> { // VPN
+                            val vpn = isVpnActive(ctx)
+                            SRow("Статус VPN") { T(if (vpn) "Подключён (защита активна)" else "Не подключён", 15, if (vpn) Color(0xFFB9F6CA) else Color.White.copy(0.85f), FontWeight.Medium) }
+                            ActionRow(Icons.Rounded.VpnKey, "Настройки VPN") { openSettings(ctx, "android.settings.VPN_SETTINGS") }
+                            ActionRow(Icons.Rounded.Public, "Сеть и интернет") { openSettings(ctx, Settings.ACTION_WIRELESS_SETTINGS) }
+                            T("Когда VPN активен, в верхней капсуле горит зелёная метка VPN и индикатор сети становится зелёным.", 13, Color.White.copy(0.65f), maxLines = 3)
+                        }
+                        7 -> { // Bluetooth
+                            ActionRow(Icons.Rounded.Bluetooth, "Настройки Bluetooth") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
+                            ActionRow(Icons.Rounded.SettingsRemote, "Пульты и аксессуары") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
+                            T("Здесь можно подключить пульт, наушники, колонку или геймпад.", 13, Color.White.copy(0.65f), maxLines = 3)
+                        }
+                        8 -> { // Иконки
+                            SRow("Размер иконок в доке") {
+                                GlassSlider((prefs.dockSize - 48) / 40f, { prefs.saveDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
+                            }
+                            SRow("Увеличение при наведении") { GlassSwitch(prefs.magnify) { prefs.saveMagnify(it) } }
+                            ActionRow(Icons.Rounded.Apps, "Открыть Launchpad (все приложения)") { onClose(); onOpenLaunchpad() }
+                            T("Удерживайте OK на иконке в Доке — убрать. Удерживайте OK в Launchpad — добавить в Док.", 13, Color.White.copy(0.65f), maxLines = 3)
+                        }
+                        else -> { // О лаунчере
+                            val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1.0" }
+                            SRow("Версия") { T(ver, 16, Color.White.copy(0.8f)) }
+                            SRow("Устройство") { T(Build.MODEL ?: "TV", 16, Color.White.copy(0.8f)) }
+                            SRow("Android") { T(Build.VERSION.RELEASE ?: "", 16, Color.White.copy(0.8f)) }
+                            T("MENU или SETTINGS на пульте — Пункт управления. Удержание OK на иконке в Доке — убрать её.", 14, Color.White.copy(0.65f), maxLines = 3)
                         }
                     }
-                    SRow("Прозрачность стекла") {
-                        GlassSlider((prefs.glass - 0.06f) / 0.28f, { prefs.saveGlass(0.06f + it * 0.28f) }, Modifier.width(220.dp))
-                    }
-                    SRow("Увеличение иконок в доке") { GlassSwitch(prefs.magnify) { prefs.saveMagnify(it) } }
-                }
-                1 -> { // Строка состояния
-                    SRow("Показывать часы") { GlassSwitch(prefs.showClock) { prefs.saveShowClock(it) } }
-                    SRow("Показывать дату") { GlassSwitch(prefs.showDate) { prefs.saveShowDate(it) } }
-                    SRow("Показывать Wi-Fi") { GlassSwitch(prefs.showWifi) { prefs.saveShowWifi(it) } }
-                    SRow("Показывать VPN-индикатор") { GlassSwitch(prefs.showVpn) { prefs.saveShowVpn(it) } }
-                    SRow("Формат 24 часа") { GlassSwitch(prefs.clock24) { prefs.saveClock24(it) } }
-                    T("При активном VPN в капсуле появляется зелёная метка VPN. Это помогает видеть защиту сразу.", 13, Color.White.copy(0.65f), maxLines = 3)
-                }
-                2 -> { // Главный экран
-                    val isDef = isDefaultLauncher(ctx)
-                    SRow("Статус лаунчера") { T(if (isDef) "Выбран по умолчанию" else "Не выбран", 15, if (isDef) Color(0xFFB9F6CA) else Color(0xFFFFD08A), FontWeight.Medium) }
-                    SRow("Виджет часов на столе") { GlassSwitch(prefs.widget) { prefs.saveWidget(it) } }
-                    SRow("Карточка быстрых действий") { GlassSwitch(prefs.showQuickCard) { prefs.saveShowQuickCard(it) } }
-                    SRow("Карточка сети / VPN") { GlassSwitch(prefs.showNetCard) { prefs.saveShowNetCard(it) } }
-                    SRow("Размер иконок в доке") {
-                        GlassSlider((prefs.dockSize - 48) / 40f, { prefs.saveDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
-                    }
-                    ActionRow(Icons.Rounded.Dock, "Сбросить Док по умолчанию") { prefs.saveDock(null) }
-                    ActionRow(Icons.Rounded.DeleteOutline, "Очистить недавние приложения") { prefs.clearRecents() }
-                    ActionRow(Icons.Rounded.Home, "Выбрать лаунчер по умолчанию") { requestDefaultLauncher(ctx) }
-                }
-                3 -> { // Обновление
-                    val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1.0" }
-                    SRow("Текущая версия") { T(ver, 16, Color.White.copy(0.85f)) }
-                    ActionRow(Icons.Rounded.SystemUpdate, "Открыть Google Play / обновления") { openSettings(ctx, "android.settings.SYSTEM_UPDATE_SETTINGS") }
-                    ActionRow(Icons.Rounded.Info, "Об устройстве") { openSettings(ctx, Settings.ACTION_DEVICE_INFO_SETTINGS) }
-                    T("Новые версии лаунчера выходят в Releases на GitHub. Обновление ставится поверх после удаления старой версии (подпись debug).", 13, Color.White.copy(0.65f), maxLines = 3)
-                }
-                4 -> { // Wi-Fi
-                    SRow("Статус") { T(if (isWifi(ctx)) "Подключено по Wi-Fi" else if (isOnline(ctx)) "Сеть есть" else "Нет сети", 15, Color.White.copy(0.85f)) }
-                    ActionRow(Icons.Rounded.Wifi, "Настройки Wi-Fi") { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) }
-                    ActionRow(Icons.Rounded.Public, "Настройки сети") { openSettings(ctx, Settings.ACTION_WIRELESS_SETTINGS) }
-                }
-                5 -> { // VPN
-                    val vpn = isVpnActive(ctx)
-                    SRow("Статус VPN") { T(if (vpn) "Подключён (защита активна)" else "Не подключён", 15, if (vpn) Color(0xFFB9F6CA) else Color.White.copy(0.85f), FontWeight.Medium) }
-                    ActionRow(Icons.Rounded.VpnKey, "Настройки VPN") { openSettings(ctx, "android.settings.VPN_SETTINGS") }
-                    ActionRow(Icons.Rounded.Public, "Сеть и интернет") { openSettings(ctx, Settings.ACTION_WIRELESS_SETTINGS) }
-                    T("Когда VPN активен, в верхней капсуле горит зелёная метка VPN и индикатор сети становится зелёным.", 13, Color.White.copy(0.65f), maxLines = 3)
-                }
-                6 -> { // Bluetooth
-                    ActionRow(Icons.Rounded.Bluetooth, "Настройки Bluetooth") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
-                    ActionRow(Icons.Rounded.SettingsRemote, "Пульты и аксессуары") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
-                    T("Здесь можно подключить пульт, наушники, колонку или геймпад.", 13, Color.White.copy(0.65f), maxLines = 3)
-                }
-                7 -> { // Иконки
-                    SRow("Размер иконок в доке") {
-                        GlassSlider((prefs.dockSize - 48) / 40f, { prefs.saveDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
-                    }
-                    SRow("Увеличение при наведении") { GlassSwitch(prefs.magnify) { prefs.saveMagnify(it) } }
-                    ActionRow(Icons.Rounded.Apps, "Открыть Launchpad (все приложения)") { onClose(); onOpenLaunchpad() }
-                    T("Удерживайте OK на иконке в Доке — убрать. Удерживайте OK в Launchpad — добавить в Док.", 13, Color.White.copy(0.65f), maxLines = 3)
-                }
-                else -> { // О лаунчере
-                    val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1.0" }
-                    SRow("Версия") { T(ver, 16, Color.White.copy(0.8f)) }
-                    SRow("Устройство") { T(Build.MODEL ?: "TV", 16, Color.White.copy(0.8f)) }
-                    SRow("Android") { T(Build.VERSION.RELEASE ?: "", 16, Color.White.copy(0.8f)) }
-                    T("MENU или SETTINGS на пульте — Пункт управления. Удержание OK на иконке в Доке — убрать её.", 14, Color.White.copy(0.65f), maxLines = 3)
                 }
             }
         }
@@ -203,12 +216,3 @@ private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit) {
         }
     }
 }
-
-
-
-
-
-
-
-
-

@@ -92,6 +92,13 @@ fun isEthernet(ctx: Context): Boolean = try {
     c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
 } catch (_: Exception) { false }
 
+/** Сотовая сеть (5G / 4G). На Android TV её может не быть — тогда индикатор приглушён. */
+fun isCellular(ctx: Context): Boolean = try {
+    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val c = cm.getNetworkCapabilities(cm.activeNetwork)
+    c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+} catch (_: Exception) { false }
+
 fun isVpnActive(ctx: Context): Boolean {
     return try {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager

@@ -1,6 +1,8 @@
 package com.tclmac.launcher
 
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,7 +10,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -71,11 +72,13 @@ fun FocusBox(
     content: @Composable BoxScope.(Boolean) -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val target = if (focused && highlight) Color.White.copy(0.3f) else base
+    val bg by animateColorAsState(target, tween(160), label = "focusColor")
     Box(
         modifier
             .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }
             .clip(shape)
-            .background(if (focused && highlight) Color.White.copy(0.3f) else base)
+            .background(bg)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) { content(focused) }
 }
@@ -111,11 +114,13 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
 @Composable
 fun GlassSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     FocusBox(onClick = { onChange(!on) }, shape = RoundedCornerShape(50), modifier = Modifier.padding(2.dp)) {
-        val x by animateDpAsState(if (on) 18.dp else 0.dp, label = "sw")
-        Box(
-            Modifier.size(46.dp, 28.dp).clip(RoundedCornerShape(50))
-                .background(if (on) Color(0xFF34C759) else Color.White.copy(0.25f))
-        ) {
+        val x by animateDpAsState(if (on) 18.dp else 0.dp, tween(220), label = "sw")
+        val bg by animateColorAsState(
+            if (on) Color(0xFF34C759) else Color.White.copy(0.25f),
+            tween(220),
+            label = "swBg"
+        )
+        Box(Modifier.size(46.dp, 28.dp).clip(RoundedCornerShape(50)).background(bg)) {
             Box(Modifier.padding(2.dp).offset(x = x).size(24.dp).background(Color.White, CircleShape))
         }
     }
