@@ -2,9 +2,7 @@ package com.tclmac.launcher
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,9 +26,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,8 +45,9 @@ data class SettingsMenuItem(
 )
 
 /**
- * Стеклянное меню настроек со скользящей подсветкой, поиском, бейджами
- * и раскрывающимися подпунктами. Адаптировано под пульт: фокус переключает раздел.
+ * Стеклянное меню настроек: плавная подсветка выбранного раздела, поиск,
+ * группы, бейджи и раскрывающиеся подпункты. Подсветка рисуется прямо в строке,
+ * поэтому не зависит от координат и всегда точно на месте.
  */
 @Composable
 fun SettingsMenu(
@@ -66,9 +62,6 @@ fun SettingsMenu(
 ) {
     var expanded by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
-    var containerY by remember { mutableFloatStateOf(0f) }
-    val rows = remember { mutableStateMapOf<Int, Float>() }
-    val density = LocalDensity.current
 
     val ink = Color.White
     val soft = Color.White.copy(0.58f)
@@ -106,65 +99,45 @@ fun SettingsMenu(
             Box(Modifier.size(14.dp).background(Color(0xFF28C840), CircleShape))
         }
 
-        Box(Modifier.onGloballyPositioned { containerY = it.positionInRoot().y }) {
-            // Скользящая подсветка выбранного пункта
-            val target = rows[selected]
-            if (target != null) {
-                val y by animateDpAsState(
-                    with(density) { target.toDp() },
-                    spring(dampingRatio = 0.75f, stiffness = 380f), label = "pillY"
-                )
-                Box(
-                    Modifier.offset(y = y).fillMaxWidth().height(44.dp)
-                        .clip(RoundedCornerShape(14.dp)).background(pill)
-                        .border(1.dp, accent.copy(0.45f), RoundedCornerShape(14.dp))
+        // Строка поиска не забирает фокус у пульта
+        Row(
+            Modifier.fillMaxWidth().height(42.dp)
+                .clip(RoundedCornerShape(14.dp)).background(Color.White.copy(0.09f))
+                .focusProperties { canFocus = false }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(Ic.search, null, Modifier.size(17.dp), colorFilter = ColorFilter.tint(soft))
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f)) {
+                if (query.isEmpty()) BasicText("Поиск настроек", style = TextStyle(soft, 13.sp))
+                BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(ink, 13.sp))
+            }
+        }
+
+        var lastGroup: String? = null
+        items.forEachIndexed { i, e ->
+            if (e.group != lastGroup) {
+                lastGroup = e.group
+                BasicText(
+                    e.group.uppercase(),
+                    Modifier.padding(start = 10.dp, top = 14.dp, bottom = 6.dp),
+                    style = TextStyle(soft, 11.sp, FontWeight.Bold)
                 )
             }
-
-            Column {
-                // Строка поиска (для пульта не входит в навигацию, работает с клавиатурой)
-                Row(
-                    Modifier.fillMaxWidth().height(42.dp)
-                        .clip(RoundedCornerShape(14.dp)).background(Color.White.copy(0.09f))
-                        .focusProperties { canFocus = false }
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(Ic.search, null, Modifier.size(17.dp), colorFilter = ColorFilter.tint(soft))
-                    Spacer(Modifier.width(10.dp))
-                    Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) BasicText("Поиск настроек", style = TextStyle(soft, 13.sp))
-                        BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(ink, 13.sp))
-                    }
-                }
-
-                var lastGroup: String? = null
-                items.forEachIndexed { i, e ->
-                    if (e.group != lastGroup) {
-                        lastGroup = e.group
-                        BasicText(
-                            e.group.uppercase(),
-                            Modifier.padding(start = 10.dp, top = 14.dp, bottom = 6.dp),
-                            style = TextStyle(soft, 11.sp, FontWeight.Bold)
-                        )
-                    }
-                    SettingsMenuRow(
-                        item = e,
-                        on = i == selected,
-                        accent = mark,
-                        ink = ink,
-                        soft = soft,
-                        pill = pill,
-                        expanded = expanded,
-                        onFocus = { onSelect(i) },
-                        onClick = { onSelect(i); expanded = !expanded },
-                        onMeasure = { rows[i] = it },
-                        containerY = { containerY },
-                        onSubAction = onSubAction,
-                        rowModifier = if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier
-                    )
-                }
-            }
+            SettingsMenuRow(
+                item = e,
+                on = i == selected,
+                accent = mark,
+                ink = ink,
+                soft = soft,
+                pill = pill,
+                expanded = expanded,
+                onFocus = { onSelect(i) },
+                onClick = { onSelect(i); expanded = !expanded },
+                onSubAction = onSubAction,
+                rowModifier = if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier
+            )
         }
     }
 }
@@ -180,16 +153,17 @@ private fun SettingsMenuRow(
     expanded: Boolean,
     onFocus: () -> Unit,
     onClick: () -> Unit,
-    onMeasure: (Float) -> Unit,
-    containerY: () -> Float,
     onSubAction: (String) -> Unit,
     rowModifier: Modifier = Modifier
 ) {
+    val bg by animateColorAsState(if (on) pill else Color.Transparent, label = "rowBg")
+    val borderColor by animateColorAsState(if (on) accent.copy(0.45f) else Color.Transparent, label = "rowBorder")
     Column {
         Row(
             rowModifier.fillMaxWidth().height(44.dp)
-                .onGloballyPositioned { onMeasure(it.positionInRoot().y - containerY()) }
                 .clip(RoundedCornerShape(14.dp))
+                .background(bg)
+                .border(1.dp, borderColor, RoundedCornerShape(14.dp))
                 .focusable()
                 .onFocusChanged { if (it.isFocused) onFocus() }
                 .clickable { onClick() }
