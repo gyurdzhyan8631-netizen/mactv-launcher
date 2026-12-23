@@ -413,7 +413,7 @@ fun LiveSkyWallpaper(prefs: Prefs, modifier: Modifier = Modifier.fillMaxSize()) 
     var point by remember { mutableStateOf<GeoPoint?>(null) }
     var weather by remember { mutableStateOf<SkyWeather?>(null) }
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val frameNanos by remember { mutableLongStateOf(0L) }
+    var frameNanos by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(Unit) {
         point = LiveSkyRepo.lastKnownPoint(ctx)
