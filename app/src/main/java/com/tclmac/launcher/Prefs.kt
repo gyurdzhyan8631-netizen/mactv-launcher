@@ -28,7 +28,7 @@ class Prefs(ctx: Context) {
         private set
     var showCell by mutableStateOf(sp.getBoolean("showCell", true))
         private set
-    // ���࠭��� ��� ᮢ���⨬��� � ���묨 ����ன���� (� ����㫥 ⥯��� ⮫쪮 VPN / Wi-Fi / 5G).
+    // Элементы верхней капсулы и быстрых карточек (включить/выключить можно в настройках)
     var showClock by mutableStateOf(sp.getBoolean("showClock", true))
         private set
     var showDate by mutableStateOf(sp.getBoolean("showDate", true))
