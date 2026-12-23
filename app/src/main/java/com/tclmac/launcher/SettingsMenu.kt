@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -82,6 +84,7 @@ fun SettingsMenu(
             .background(glass)
             .background(Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color.Transparent)))
             .border(1.dp, Color(0x55FFFFFF), shape)
+            .verticalScroll(rememberScrollState())
             .padding(12.dp)
     ) {
         // Окна macOS: красная кнопка закрывает настройки
