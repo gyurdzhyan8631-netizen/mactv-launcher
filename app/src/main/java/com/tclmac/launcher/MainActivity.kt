@@ -23,10 +23,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +54,9 @@ class MainActivity : ComponentActivity() {
     lateinit var prefs: Prefs
     val ui = UiState()
     var tick by mutableIntStateOf(0)
+    var lensX by mutableStateOf(640f)
+    var lensY by mutableStateOf(360f)
+    var lensHeld by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +75,27 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (prefs.lens && !ui.anyOpen) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    val step = if (event?.isShiftPressed == true) 80f else 40f
+                    val dx = when (keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -step; KeyEvent.KEYCODE_DPAD_RIGHT -> step; else -> 0f }
+                    val dy = when (keyCode) { KeyEvent.KEYCODE_DPAD_UP -> -step; KeyEvent.KEYCODE_DPAD_DOWN -> step; else -> 0f }
+                    val (nx, ny) = keptLens(lensX, lensY, lensX + dx, lensY + dy)
+                    lensX = nx; lensY = ny
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                    lensHeld = event?.action != KeyEvent.ACTION_UP
+                    return true
+                }
+                KeyEvent.KEYCODE_BACK -> {
+                    prefs.saveLens(false)
+                    return true
+                }
+            }
+        }
         if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SETTINGS || keyCode == KeyEvent.KEYCODE_INFO) {
             val open = !ui.control
             ui.closeAll()
@@ -137,11 +157,16 @@ fun LauncherScreen(act: MainActivity) {
 
     val dockFocus = remember { FocusRequester() }
     val anyOpen = ui.anyOpen
-    LaunchedEffect(anyOpen, apps.size) {
+    LaunchedEffect(anyOpen, apps.size, prefs.lens) {
         if (!anyOpen) {
             delay(250)
-            runCatching { dockFocus.requestFocus() }
+            if (prefs.lens) act.lensHeld = false
+            else runCatching { dockFocus.requestFocus() }
         }
+    }
+
+    val wall: @Composable (Modifier) -> Unit = { m ->
+        if (prefs.liveSky) LiveSkyWallpaper(prefs, m) else Wallpaper(prefs.wallpaper, m)
     }
 
     BackHandler { if (ui.anyOpen) ui.closeAll() }
@@ -155,7 +180,7 @@ fun LauncherScreen(act: MainActivity) {
 
     val left = buildList {
         add(DockEntry("launchpad", "Launchpad",
-            { m -> SpecialIcon(Icons.Rounded.Apps, listOf(Color(0xFFFF9F0A), Color(0xFFFF375F)), m) },
+            { m -> SpecialIcon(Ic.grid, listOf(Color(0xFFFF9F0A), Color(0xFFFF375F)), m) },
             { ui.launchpad = true }))
         dockPkgs.mapNotNull { appMap[it] }.forEach { a ->
             add(DockEntry(a.pkg, a.label,
@@ -166,10 +191,10 @@ fun LauncherScreen(act: MainActivity) {
     }
     val right = listOf(
         DockEntry("settings", "Настройки",
-            { m -> SpecialIcon(Icons.Rounded.Settings, listOf(Color(0xFF5AC8FA), Color(0xFF007AFF)), m) },
+            { m -> SpecialIcon(Ic.settings, listOf(Color(0xFF5AC8FA), Color(0xFF007AFF)), m) },
             { ui.settings = true }),
         DockEntry("tune", "Пункт управления",
-            { m -> SpecialIcon(Icons.Rounded.Tune, listOf(Color(0xFF8E8E93), Color(0xFF48484A)), m) },
+            { m -> SpecialIcon(Ic.tune, listOf(Color(0xFF8E8E93), Color(0xFF48484A)), m) },
             { ui.control = true })
     )
 
@@ -177,7 +202,7 @@ fun LauncherScreen(act: MainActivity) {
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().blur(blurDp).focusProperties { canFocus = !anyOpen }) {
-            if (prefs.liveSky) LiveSkyWallpaper(prefs) else Wallpaper(prefs.wallpaper)
+            wall(Modifier.fillMaxSize())
             MenuBar(prefs, modifier = Modifier.align(Alignment.TopCenter))
 
             // Виджет часов можно отключить в настройках
@@ -190,11 +215,22 @@ fun LauncherScreen(act: MainActivity) {
                     apps = recents,
                     prefs = prefs,
                     onOpen = { launch(it.pkg) },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 136.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 152.dp)
                 )
             }
 
             Dock(left, right, prefs, dockFocus, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
+        }
+
+        // Стеклянная линза в стиле glisse: поверх обоев, но не перехватывает фокус у панелей
+        if (prefs.lens && !anyOpen) {
+            GlassLens(
+                wall = wall,
+                x = act.lensX,
+                y = act.lensY,
+                held = act.lensHeld,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
         AnimatedVisibility(
