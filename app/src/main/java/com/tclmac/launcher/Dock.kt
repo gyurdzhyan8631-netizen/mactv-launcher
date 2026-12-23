@@ -1,6 +1,7 @@
 package com.tclmac.launcher
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -55,6 +57,11 @@ fun SpecialIcon(icon: ImageVector, colors: List<Color>, modifier: Modifier) {
     }
 }
 
+/**
+ * Док в стиле glisse TabBar: стеклянная панель, линейные глифы (stroke 2, round),
+ * подпись под каждой вкладкой и «жидкая линза» + капсула на активной.
+ * Все функции прежнего Дока сохранены (увеличение, долгое нажатие, разделитель).
+ */
 @Composable
 fun Dock(
     left: List<DockEntry>,
@@ -70,11 +77,11 @@ fun Dock(
     val shape = RoundedCornerShape(26.dp)
     val accent = accentFor(prefs)
 
-    Box(modifier.height((base + 26).dp)) {
+    Box(modifier.height((base + 48).dp)) {
         Box(Modifier.matchParentSize().glass(shape, prefs.glass))
         Row(
             Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true)
-                .padding(start = 14.dp, end = 14.dp, bottom = 13.dp),
+                .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -118,41 +125,46 @@ private fun DockIcon(
     modifier: Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier.size(size)
-            .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }
-            .combinedClickable(onClick = e.onClick, onLongClick = e.onLong)
+    val labelColor by animateColorAsState(
+        if (focused) accent else Color.White.copy(0.65f),
+        label = "tabLabel"
+    )
+    Column(
+        modifier.width((size * 1.25f).coerceAtLeast(72.dp)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom
     ) {
-        // «Жидкая линза» внутри фокусной иконки — без расчёта координат, всегда точно по месту
-        AnimatedVisibility(
-            focused,
-            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
-            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.9f, animationSpec = tween(120))
+        Box(
+            Modifier.size(size)
+                .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }
+                .combinedClickable(onClick = e.onClick, onLongClick = e.onLong)
         ) {
-            LiquidLens(
-                x = 0.dp,
-                width = size,
-                height = size,
-                forward = forward,
-                accent = accent
-            )
-        }
-        Box(Modifier.fillMaxSize(0.88f).clip(RoundedCornerShape(percent = 22))) {
-            e.icon(Modifier.fillMaxSize())
-        }
-        AnimatedVisibility(
-            focused,
-            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
-            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.9f, animationSpec = tween(120))
-        ) {
-            Box(
-                Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = (-38).dp)
-                    .clip(RoundedCornerShape(9.dp)).background(Color.Black.copy(0.6f))
-                    .border(0.5.dp, Color.White.copy(0.3f), RoundedCornerShape(9.dp))
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            // Стеклянная капсула + «жидкая линза» на активной вкладке
+            AnimatedVisibility(
+                focused,
+                enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
+                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.9f, animationSpec = tween(120))
             ) {
-                T(e.label, 14, Color.White, FontWeight.Medium)
+                LiquidLens(
+                    x = 0.dp,
+                    width = size,
+                    height = size,
+                    forward = forward,
+                    accent = accent
+                )
+            }
+            Box(Modifier.fillMaxSize(0.86f).clip(RoundedCornerShape(percent = 22))) {
+                e.icon(Modifier.fillMaxSize())
             }
         }
+        Spacer(Modifier.height(3.dp))
+        T(
+            e.label,
+            if (focused) 11 else 10,
+            labelColor,
+            if (focused) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.fillMaxWidth(),
+            align = TextAlign.Center
+        )
     }
 }
