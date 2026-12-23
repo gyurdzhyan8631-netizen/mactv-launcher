@@ -146,7 +146,7 @@ fun GlassDock(
                 Box(
                     Modifier
                         .size(item, 72.dp)
-                        .focusable(source)
+                        .focusable(interactionSource = source)
                         .clickable(source, indication = null) { move(i); onSelect(i) },
                     contentAlignment = Alignment.Center
                 ) {
