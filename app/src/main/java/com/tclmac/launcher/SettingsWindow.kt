@@ -134,6 +134,8 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
                             val isDef = isDefaultLauncher(ctx)
                             SRow("Статус лаунчера") { T(if (isDef) "Выбран по умолчанию" else "Не выбран", 15, if (isDef) Color(0xFFB9F6CA) else Color(0xFFFFD08A), FontWeight.Medium) }
                             SRow("Виджет часов на столе") { GlassSwitch(prefs.widget) { prefs.saveWidget(it) } }
+                            SRow("Стеклянная линза (glisse)") { GlassSwitch(prefs.lens) { prefs.saveLens(it) } }
+                            if (prefs.lens) T("Стрелки двигают линзу, удержание OK поднимает и увеличивает её, Назад — вернуться в Док.", 13, Color.White.copy(0.65f), maxLines = 2)
                             SRow("Размер иконок в доке") {
                                 GlassSlider((prefs.dockSize - 48) / 40f, { prefs.saveDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
                             }
