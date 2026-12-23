@@ -23,14 +23,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,76 +68,40 @@ fun Dock(
     var forward by remember { mutableStateOf(true) }
     val base = prefs.dockSize
     val shape = RoundedCornerShape(26.dp)
-    val density = LocalDensity.current
     val accent = accentFor(prefs)
 
-    // Координаты иконок и строки внутри панели — «линза» точно повторяет размер фокусной иконки.
-    val iconBoxes = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
-    var panelOrigin by remember { mutableStateOf(Offset.Zero) }
-    var rowOffset by remember { mutableStateOf(Offset.Zero) }
-    var rowHeight by remember { mutableFloatStateOf(0f) }
-
     Box(modifier.height((base + 26).dp)) {
-        Box(Modifier.matchParentSize().glass(shape, prefs.glass)) {
-            Box(Modifier.matchParentSize().onGloballyPositioned { panelOrigin = it.positionInRoot() }) {
-                val focusedBox = if (focusedIdx >= 0) iconBoxes[focusedIdx] else null
-                if (focusedBox != null && rowHeight > 0f) {
-                    val lensX = with(density) { focusedBox.first.toDp() }
-                    val lensY = with(density) { rowOffset.y.toDp() }
-                    val lensW = with(density) { focusedBox.second.toDp() }
-                    val lensH = with(density) { rowHeight.toDp() }
-                    LiquidLens(
-                        x = lensX,
-                        width = lensW,
-                        height = lensH,
-                        forward = forward,
-                        accent = accent,
-                        glassAlpha = prefs.glass,
-                        modifier = Modifier.offset(y = lensY)
+        Box(Modifier.matchParentSize().glass(shape, prefs.glass))
+        Row(
+            Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true)
+                .padding(start = 14.dp, end = 14.dp, bottom = 13.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            all.forEachIndexed { i, e ->
+                if (i == left.size && right.isNotEmpty()) {
+                    Box(
+                        Modifier.padding(horizontal = 4.dp, vertical = 2.dp).width(1.dp)
+                            .height((base * 0.75f).dp).background(Color.White.copy(0.35f))
                     )
                 }
-                Row(
-                    Modifier
-                        .wrapContentHeight(Alignment.Bottom, unbounded = true)
-                        .onGloballyPositioned { c ->
-                            val p = c.positionInRoot()
-                            rowOffset = Offset(p.x - panelOrigin.x, p.y - panelOrigin.y)
-                            rowHeight = c.size.height.toFloat()
-                        }
-                        .padding(start = 14.dp, end = 14.dp, bottom = 13.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    all.forEachIndexed { i, e ->
-                        if (i == left.size && right.isNotEmpty()) {
-                            Box(
-                                Modifier.padding(horizontal = 4.dp, vertical = 2.dp).width(1.dp)
-                                    .height((base * 0.75f).dp).background(Color.White.copy(0.35f))
-                            )
-                        }
-                        val d = if (!prefs.magnify || focusedIdx < 0) 99 else abs(i - focusedIdx)
-                        val scale = when (d) { 0 -> 1.55f; 1 -> 1.28f; 2 -> 1.1f; else -> 1f }
-                        val size by animateDpAsState(
-                            (base * scale).dp,
-                            spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
-                            label = "dock"
-                        )
-                        DockIcon(
-                            e, size, accent,
-                            onFocus = { f ->
-                                if (f) {
-                                    forward = focusedIdx < i
-                                    focusedIdx = i
-                                } else if (focusedIdx == i) focusedIdx = -1
-                            },
-                            modifier = Modifier
-                                .onGloballyPositioned { c ->
-                                    iconBoxes[i] = (c.positionInRoot().x - panelOrigin.x) to c.size.width.toFloat()
-                                }
-                                .then(if (i == 0) Modifier.focusRequester(firstFocus) else Modifier)
-                        )
-                    }
-                }
+                val d = if (!prefs.magnify || focusedIdx < 0) 99 else abs(i - focusedIdx)
+                val scale = when (d) { 0 -> 1.55f; 1 -> 1.28f; 2 -> 1.1f; else -> 1f }
+                val size by animateDpAsState(
+                    (base * scale).dp,
+                    spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+                    label = "dock"
+                )
+                DockIcon(
+                    e, size, accent, forward,
+                    onFocus = { f ->
+                        if (f) {
+                            forward = focusedIdx < i
+                            focusedIdx = i
+                        } else if (focusedIdx == i) focusedIdx = -1
+                    },
+                    modifier = if (i == 0) Modifier.focusRequester(firstFocus) else Modifier
+                )
             }
         }
     }
@@ -153,6 +113,7 @@ private fun DockIcon(
     e: DockEntry,
     size: Dp,
     accent: Color,
+    forward: Boolean,
     onFocus: (Boolean) -> Unit,
     modifier: Modifier
 ) {
@@ -162,14 +123,22 @@ private fun DockIcon(
             .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }
             .combinedClickable(onClick = e.onClick, onLongClick = e.onLong)
     ) {
-        e.icon(Modifier.fillMaxSize())
+        // «Жидкая линза» внутри фокусной иконки — без расчёта координат, всегда точно по месту
         AnimatedVisibility(
             focused,
             enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
             exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.9f, animationSpec = tween(120))
         ) {
-            val ring = RoundedCornerShape(percent = 22)
-            Box(Modifier.matchParentSize().clip(ring).border(2.dp, accent.copy(0.9f), ring))
+            LiquidLens(
+                x = 0.dp,
+                width = size,
+                height = size,
+                forward = forward,
+                accent = accent
+            )
+        }
+        Box(Modifier.fillMaxSize(0.88f).clip(RoundedCornerShape(percent = 22))) {
+            e.icon(Modifier.fillMaxSize())
         }
         AnimatedVisibility(
             focused,
