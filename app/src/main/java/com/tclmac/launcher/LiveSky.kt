@@ -62,6 +62,63 @@ data class SkyWeather(
     val windDirectionDeg: Double = 270.0
 )
 
+/** Искусственная погода для ручной проверки всех эффектов «Живого неба». */
+data class WeatherPreset(
+    val key: String,
+    val label: String,
+    val code: Int,
+    val isDay: Boolean,
+    val elevation: Float,
+    val solarT: Float,
+    val moonT: Float,
+    val cloudCover: Double,
+    val windKmh: Double,
+    val precipitationMm: Double,
+    val humidity: Double,
+    val visibilityM: Double
+) {
+    fun toWeather(): SkyWeather = SkyWeather(
+        code = code,
+        isDay = isDay,
+        fetchedAt = System.currentTimeMillis(),
+        lat = 0.0,
+        lon = 0.0,
+        temperatureC = 18.0,
+        humidity = humidity,
+        precipitationMm = precipitationMm,
+        cloudCover = cloudCover,
+        windKmh = windKmh,
+        visibilityM = visibilityM,
+        windDirectionDeg = 270.0
+    )
+}
+
+/** Выбранный в настройках режим проверки (только в памяти, после перезапуска — авто). */
+object SkyTest {
+    val presets = listOf(
+        WeatherPreset("clear", "Ясный день", 0, true, 58f, 0.48f, 0f, 10.0, 9.0, 0.0, 42.0, 30000.0),
+        WeatherPreset("sunset", "Золотой закат", 1, true, 7f, 0.90f, 0f, 28.0, 12.0, 0.0, 55.0, 24000.0),
+        WeatherPreset("night", "Звёздная ночь", 0, false, -24f, 0f, 0.38f, 6.0, 6.0, 0.0, 50.0, 30000.0),
+        WeatherPreset("overcast", "Пасмурно", 3, true, 38f, 0.50f, 0f, 88.0, 16.0, 0.0, 78.0, 12000.0),
+        WeatherPreset("drizzle", "Морось", 51, true, 30f, 0.55f, 0f, 92.0, 14.0, 0.6, 88.0, 9000.0),
+        WeatherPreset("rain", "Дождь", 61, true, 26f, 0.55f, 0f, 98.0, 24.0, 3.2, 92.0, 7000.0),
+        WeatherPreset("downpour", "Ливень", 65, true, 20f, 0.55f, 0f, 100.0, 46.0, 12.0, 96.0, 4500.0),
+        WeatherPreset("storm", "Гроза", 95, true, 16f, 0.60f, 0f, 100.0, 62.0, 8.0, 95.0, 4000.0),
+        WeatherPreset("snow", "Снег", 73, true, 22f, 0.48f, 0f, 94.0, 18.0, 3.5, 90.0, 5500.0),
+        WeatherPreset("fog", "Туман", 45, true, 25f, 0.50f, 0f, 72.0, 4.0, 0.0, 98.0, 900.0),
+        WeatherPreset("wind", "Сильный ветер", 3, true, 44f, 0.45f, 0f, 62.0, 72.0, 0.0, 60.0, 18000.0)
+    )
+
+    var selectedKey by mutableStateOf("")
+        private set
+
+    fun select(key: String) {
+        selectedKey = if (presets.any { it.key == key }) key else ""
+    }
+
+    fun active(): WeatherPreset? = presets.firstOrNull { it.key == selectedKey }
+}
+
 enum class SkyScene(val key: String) {
     CITY_DAY("city_day"),
     CITY_NIGHT("city_night"),
@@ -333,13 +390,19 @@ private fun makeFlakes(precipitationMm: Float): List<FlakeSpec> {
     }
 }
 
-private fun buildSkyState(point: GeoPoint?, weather: SkyWeather?, nowMillis: Long): SkyState {
+private fun buildSkyState(
+    point: GeoPoint?,
+    weather: SkyWeather?,
+    nowMillis: Long,
+    preset: WeatherPreset? = null
+): SkyState {
+    val w = preset?.toWeather() ?: weather
     val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = nowMillis }
     val nowUtcMin = utcCal.get(Calendar.HOUR_OF_DAY) * 60.0 + utcCal.get(Calendar.MINUTE) + utcCal.get(Calendar.SECOND) / 60.0
     val localCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
     val localHour = localCal.get(Calendar.HOUR_OF_DAY) + localCal.get(Calendar.MINUTE) / 60.0
 
-    val elevation = (point?.let { LiveSkyRepo.sunElevationDeg(it.lat, it.lon, nowMillis) }
+    val elevation = preset?.elevation ?: (point?.let { LiveSkyRepo.sunElevationDeg(it.lat, it.lon, nowMillis) }
         ?: (sin(((localHour - 6.0) / 12.0) * Math.PI) * 60.0)).toFloat()
 
     val win = point?.let { solarWindow(it.lat, it.lon, nowMillis) }
@@ -347,25 +410,26 @@ private fun buildSkyState(point: GeoPoint?, weather: SkyWeather?, nowMillis: Lon
     val sunset = win?.sunsetUtcMin ?: 1080.0
     val dayLen = max(120.0, sunset - sunrise)
     val nightLen = max(120.0, modd(sunrise + 1440.0 - sunset, 1440.0))
-    val solarT = (modd(nowUtcMin - sunrise, 1440.0) / dayLen).coerceIn(0.0, 1.0).toFloat()
-    val moonT = (modd(nowUtcMin - sunset, 1440.0) / nightLen).coerceIn(0.0, 1.0).toFloat()
+    val solarT = preset?.solarT ?: (modd(nowUtcMin - sunrise, 1440.0) / dayLen).coerceIn(0.0, 1.0).toFloat()
+    val moonT = preset?.moonT ?: (modd(nowUtcMin - sunset, 1440.0) / nightLen).coerceIn(0.0, 1.0).toFloat()
 
     val afterSunrise = modd(nowUtcMin - sunrise, 1440.0) <= 65.0
     val beforeSunset = modd(sunset - nowUtcMin, 1440.0) <= 65.0
-    val golden = (elevation in -4f..18f) || afterSunrise || beforeSunset
+    val golden = if (preset != null) (elevation in -4f..18f)
+    else (elevation in -4f..18f) || afterSunrise || beforeSunset
 
-    val code = weather?.code ?: -1
-    val rain = weather != null && (code in 51..67 || code in 80..82 || code in 95..99)
-    val snow = weather != null && (code in 71..77 || code in 85..86)
-    val storm = weather != null && code in 95..99
+    val code = w?.code ?: -1
+    val rain = w != null && (code in 51..67 || code in 80..82 || code in 95..99)
+    val snow = w != null && (code in 71..77 || code in 85..86)
+    val storm = w != null && code in 95..99
 
-    val cover = (weather?.cloudCover?.toFloat() ?: 32f).coerceIn(0f, 100f) / 100f
-    val windKmh = (weather?.windKmh?.toFloat() ?: 9f).coerceIn(0f, 90f)
-    val humidity = (weather?.humidity?.toFloat() ?: 55f).coerceIn(0f, 100f)
-    val visibilityM = (weather?.visibilityM?.toFloat() ?: 20000f).coerceIn(0f, 50000f)
-    val precipitationMm = (weather?.precipitationMm?.toFloat() ?: 0f).coerceIn(0f, 50f)
+    val cover = (w?.cloudCover?.toFloat() ?: 32f).coerceIn(0f, 100f) / 100f
+    val windKmh = (w?.windKmh?.toFloat() ?: 9f).coerceIn(0f, 90f)
+    val humidity = (w?.humidity?.toFloat() ?: 55f).coerceIn(0f, 100f)
+    val visibilityM = (w?.visibilityM?.toFloat() ?: 20000f).coerceIn(0f, 50000f)
+    val precipitationMm = (w?.precipitationMm?.toFloat() ?: 0f).coerceIn(0f, 50f)
     // Метеорологическое направление — откуда дует ветер; вектор движения = dir + 180.
-    val windSign = (-sin(Math.toRadians(weather?.windDirectionDeg ?: 270.0))).toFloat().let {
+    val windSign = (-sin(Math.toRadians(w?.windDirectionDeg ?: 270.0))).toFloat().let {
         when {
             it > 0.18f -> 1f
             it < -0.18f -> -1f
@@ -373,8 +437,8 @@ private fun buildSkyState(point: GeoPoint?, weather: SkyWeather?, nowMillis: Lon
         }
     }
 
-    val isNight = elevation < -4f || weather?.isDay == false
-    val overcast = weather != null && (rain || snow || weather.cloudCover > 65.0 || weather.visibilityM < 8000.0)
+    val isNight = elevation < -4f || w?.isDay == false
+    val overcast = w != null && (rain || snow || w.cloudCover > 65.0 || w.visibilityM < 8000.0)
     val art = when {
         isNight -> ArtBackdrop.NIGHT
         golden -> ArtBackdrop.SUNSET
@@ -449,7 +513,10 @@ fun LiveSkyWallpaper(prefs: Prefs, modifier: Modifier = Modifier.fillMaxSize()) 
     }
 
     val activeWeather = if (prefs.weatherEnabled) weather else null
-    val sky = remember(point, activeWeather, tick) { buildSkyState(point, activeWeather, tick) }
+    val testKey = SkyTest.selectedKey
+    val sky = remember(point, activeWeather, tick, testKey) {
+        buildSkyState(point, activeWeather, tick, SkyTest.active())
+    }
 
     Box(modifier.clipToBounds()) {
         Crossfade(
