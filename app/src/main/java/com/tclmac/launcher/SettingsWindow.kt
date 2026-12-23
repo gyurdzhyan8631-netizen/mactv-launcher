@@ -35,6 +35,8 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
     val items = listOf(
         SettingsMenuItem("personalization", "Персонализация", Ic.sun),
         SettingsMenuItem("wall", "Обои", Ic.image),
+        SettingsMenuItem("weather_test", "Проверка погоды", Ic.cloud,
+            badge = if (SkyTest.selectedKey.isNotEmpty()) "ТЕСТ" else null),
         SettingsMenuItem("status", "Строка состояния", Ic.layers),
         SettingsMenuItem("home", "Главный экран", Ic.home,
             children = listOf("Очистить недавние", "Лаунчер по умолчанию")),
@@ -71,8 +73,8 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
             T(items[section].title, 26, Color.White, FontWeight.Bold)
             Crossfade(targetState = section, label = "settingsContent") { s ->
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    when (s) {
-                        0 -> { // Персонализация
+                    when (items[s].id) {
+                        "personalization" -> { // Персонализация
                             SRow("Акцентный цвет") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Accents.forEachIndexed { i, a ->
@@ -91,7 +93,7 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
                             SRow("Увеличение иконок в доке") { GlassSwitch(prefs.magnify) { prefs.saveMagnify(it) } }
                             T("Обои выбираются в отдельном разделе «Обои».", 13, Color.White.copy(0.65f), maxLines = 2)
                         }
-                        1 -> { // Обои
+                        "wall" -> { // Обои
                             SRow("Живое небо (GPS + погода)") { GlassSwitch(prefs.liveSky) { prefs.saveLiveSky(it) } }
                             SRow("Учитывать погоду") { GlassSwitch(prefs.weatherEnabled) { prefs.saveWeatherEnabled(it) } }
                             if (prefs.liveSky) {
@@ -123,14 +125,56 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
                                 T("Нажмите OK на превью - фон применится сразу. Включите \"Живое небо\" для автоматического фона.", 13, Color.White.copy(0.65f), maxLines = 2)
                             }
                         }
-                        2 -> { // Строка состояния
+                        "weather_test" -> { // Проверка всех погодных режимов
+                            val active = SkyTest.active()
+                            T(
+                                if (active == null) "Авто: реальная погода" else "Активно: «${active.label}»",
+                                17, accentFor(prefs), FontWeight.SemiBold
+                            )
+                            T(
+                                if (active == null)
+                                    "Выберите погоду ниже, чтобы проверить все эффекты. Закройте окно (Назад), чтобы увидеть фон целиком."
+                                else
+                                    "Закройте настройки (Назад), чтобы посмотреть «${active.label}» на полном экране. Нажмите «Авто» для возврата к реальной погоде.",
+                                13, Color.White.copy(0.68f), maxLines = 2
+                            )
+                            ActionRow(Icons.Rounded.Refresh, "Авто — реальная погода") { SkyTest.select("") }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SkyTest.presets.chunked(2).forEach { pair ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        pair.forEach { p ->
+                                            val on = active?.key == p.key
+                                            FocusBox(
+                                                onClick = { SkyTest.select(p.key) },
+                                                modifier = Modifier.weight(1f).height(38.dp),
+                                                shape = RoundedCornerShape(12.dp),
+                                                base = if (on) accentFor(prefs).copy(0.45f) else Color.White.copy(0.09f)
+                                            ) { f ->
+                                                Box(
+                                                    Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                                                    contentAlignment = Alignment.CenterStart
+                                                ) {
+                                                    T(
+                                                        p.label, 14,
+                                                        if (on || f) Color.White else Color.White.copy(0.82f),
+                                                        if (on) FontWeight.Bold else FontWeight.Medium
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            T("Если в каком-то режиме заметите ошибку — напишите название и что не так, исправлю.", 12, Color.White.copy(0.58f), maxLines = 2)
+                        }
+                        "status" -> { // Строка состояния
                             SRow("Показывать Wi-Fi") { GlassSwitch(prefs.showWifi) { prefs.saveShowWifi(it) } }
                             SRow("Показывать VPN") { GlassSwitch(prefs.showVpn) { prefs.saveShowVpn(it) } }
                             SRow("Показывать 5G") { GlassSwitch(prefs.showCell) { prefs.saveShowCell(it) } }
                             SRow("Формат 24 часа") { GlassSwitch(prefs.clock24) { prefs.saveClock24(it) } }
                             T("В верхней капсуле только VPN, Wi-Fi и 5G. Launchpad и настройки — в доке, пункт управления — по MENU/SETTINGS.", 13, Color.White.copy(0.65f), maxLines = 3)
                         }
-                        3 -> { // Главный экран
+                        "home" -> { // Главный экран
                             val isDef = isDefaultLauncher(ctx)
                             SRow("Статус лаунчера") { T(if (isDef) "Выбран по умолчанию" else "Не выбран", 15, if (isDef) Color(0xFFB9F6CA) else Color(0xFFFFD08A), FontWeight.Medium) }
                             SRow("Виджет часов на столе") { GlassSwitch(prefs.widget) { prefs.saveWidget(it) } }
@@ -141,31 +185,31 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
                             ActionRow(Icons.Rounded.DeleteOutline, "Очистить недавние приложения") { prefs.clearRecents() }
                             ActionRow(Icons.Rounded.Home, "Выбрать лаунчер по умолчанию") { requestDefaultLauncher(ctx) }
                         }
-                        4 -> { // Обновление
+                        "update" -> { // Обновление
                             val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1.0" }
                             SRow("Текущая версия") { T(ver, 16, Color.White.copy(0.85f)) }
                             ActionRow(Icons.Rounded.SystemUpdate, "Открыть Google Play / обновления") { openSettings(ctx, "android.settings.SYSTEM_UPDATE_SETTINGS") }
                             ActionRow(Icons.Rounded.Info, "Об устройстве") { openSettings(ctx, Settings.ACTION_DEVICE_INFO_SETTINGS) }
                             T("Новые версии лаунчера выходят в Releases на GitHub. Обновление ставится поверх после удаления старой версии (подпись debug).", 13, Color.White.copy(0.65f), maxLines = 3)
                         }
-                        5 -> { // Wi-Fi
+                        "wifi" -> { // Wi-Fi
                             SRow("Статус") { T(if (isWifi(ctx)) "Подключено по Wi-Fi" else if (isOnline(ctx)) "Сеть есть" else "Нет сети", 15, Color.White.copy(0.85f)) }
                             ActionRow(Icons.Rounded.Wifi, "Настройки Wi-Fi") { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) }
                             ActionRow(Icons.Rounded.Public, "Настройки сети") { openSettings(ctx, Settings.ACTION_WIRELESS_SETTINGS) }
                         }
-                        6 -> { // VPN
+                        "vpn" -> { // VPN
                             val vpn = isVpnActive(ctx)
                             SRow("Статус VPN") { T(if (vpn) "Подключён (защита активна)" else "Не подключён", 15, if (vpn) Color(0xFFB9F6CA) else Color.White.copy(0.85f), FontWeight.Medium) }
                             ActionRow(Icons.Rounded.VpnKey, "Настройки VPN") { openSettings(ctx, "android.settings.VPN_SETTINGS") }
                             ActionRow(Icons.Rounded.Public, "Сеть и интернет") { openSettings(ctx, Settings.ACTION_WIRELESS_SETTINGS) }
                             T("Когда VPN активен, в верхней капсуле горит зелёная метка VPN и индикатор сети становится зелёным.", 13, Color.White.copy(0.65f), maxLines = 3)
                         }
-                        7 -> { // Bluetooth
+                        "bluetooth" -> { // Bluetooth
                             ActionRow(Icons.Rounded.Bluetooth, "Настройки Bluetooth") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
                             ActionRow(Icons.Rounded.SettingsRemote, "Пульты и аксессуары") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
                             T("Здесь можно подключить пульт, наушники, колонку или геймпад.", 13, Color.White.copy(0.65f), maxLines = 3)
                         }
-                        8 -> { // Иконки
+                        "icons" -> { // Иконки
                             SRow("Размер иконок в доке") {
                                 GlassSlider((prefs.dockSize - 48) / 40f, { prefs.saveDockSize(48 + (it * 40).toInt()) }, Modifier.width(220.dp))
                             }
@@ -173,7 +217,7 @@ fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Uni
                             ActionRow(Icons.Rounded.Apps, "Открыть Launchpad (все приложения)") { onClose(); onOpenLaunchpad() }
                             T("Удерживайте OK на иконке в Доке — убрать. Удерживайте OK в Launchpad — добавить в Док.", 13, Color.White.copy(0.65f), maxLines = 3)
                         }
-                        else -> { // О лаунчере
+                        else -> { // О лаунчере (id == "about")
                             val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1.0" }
                             SRow("Версия") { T(ver, 16, Color.White.copy(0.8f)) }
                             SRow("Устройство") { T(Build.MODEL ?: "TV", 16, Color.White.copy(0.8f)) }
