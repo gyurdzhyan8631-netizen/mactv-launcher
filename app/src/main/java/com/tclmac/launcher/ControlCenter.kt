@@ -84,6 +84,10 @@ fun ControlCenter(prefs: Prefs, onClose: () -> Unit, onLauncherSettings: () -> U
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(Ic.lens, "Стеклянная линза", if (prefs.lens) "Включена — стрелки двигают, OK поднимает" else "Выключена",
+                prefs.lens, { prefs.saveLens(!prefs.lens); onClose() }, activeColor = LensAccent)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Rounded.Settings, "Все настройки", "Android", false, { go(Settings.ACTION_SETTINGS) })
             Tile(Icons.Rounded.Palette, "Лаунчер", "Оформление, Док", false, { onClose(); onLauncherSettings() })
         }
