@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -25,62 +24,51 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-private data class Section(val name: String, val icon: ImageVector)
-
 @Composable
 fun SettingsWindow(prefs: Prefs, onClose: () -> Unit, onOpenLaunchpad: () -> Unit = {}, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     var section by remember { mutableIntStateOf(0) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(250); runCatching { first.requestFocus() } }
+    val wifiOn = isWifi(ctx)
+    val vpnOn = isVpnActive(ctx)
     val items = listOf(
-        Section("Персонализация", Icons.Rounded.Palette),
-        Section("Обои", Icons.Rounded.Image),
-        Section("Строка состояния", Icons.Rounded.ViewAgenda),
-        Section("Главный экран", Icons.Rounded.Home),
-        Section("Обновление", Icons.Rounded.SystemUpdate),
-        Section("Wi-Fi", Icons.Rounded.Wifi),
-        Section("VPN", Icons.Rounded.VpnKey),
-        Section("Bluetooth", Icons.Rounded.Bluetooth),
-        Section("Иконки", Icons.Rounded.Apps),
-        Section("О лаунчере", Icons.Rounded.Info)
+        SettingsMenuItem("personalization", "Персонализация", Ic.sun),
+        SettingsMenuItem("wall", "Обои", Ic.image),
+        SettingsMenuItem("status", "Строка состояния", Ic.layers),
+        SettingsMenuItem("home", "Главный экран", Ic.home,
+            children = listOf("Очистить недавние", "Лаунчер по умолчанию")),
+        SettingsMenuItem("update", "Обновление", Ic.update),
+        SettingsMenuItem("wifi", "Wi-Fi", Ic.wifi, group = "СИСТЕМА", badge = if (wifiOn) "ON" else null),
+        SettingsMenuItem("vpn", "VPN", Ic.vpn, group = "СИСТЕМА", dot = vpnOn),
+        SettingsMenuItem("bluetooth", "Bluetooth", Ic.bluetooth, group = "СИСТЕМА"),
+        SettingsMenuItem("icons", "Иконки", Ic.grid, group = "СИСТЕМА",
+            children = listOf("Переключить увеличение", "Сбросить Док", "Открыть Launchpad")),
+        SettingsMenuItem("about", "О лаунчере", Ic.info, group = "СИСТЕМА")
     )
 
-    Row(modifier.size(920.dp, 520.dp).glass(RoundedCornerShape(24.dp), prefs.glass + 0.04f)) {
-        Column(Modifier.width(250.dp).fillMaxHeight().background(Color.Black.copy(0.18f)).padding(16.dp)) {
-            Row(Modifier.padding(bottom = 18.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FocusBox(onClick = onClose, shape = CircleShape, highlight = false) { f ->
-                    Box(
-                        Modifier.size(15.dp).background(Color(0xFFFF5F57), CircleShape)
-                            .then(if (f) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
-                    )
-                }
-                Box(Modifier.size(15.dp).background(Color(0xFFFEBC2E), CircleShape))
-                Box(Modifier.size(15.dp).background(Color(0xFF28C840), CircleShape))
-            }
-            items.forEachIndexed { i, s ->
-                FocusBox(
-                    onClick = { section = i },
-                    onFocus = { if (it) section = i },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                        .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                    shape = RoundedCornerShape(10.dp),
-                    highlight = false,
-                    base = if (section == i) accentFor(prefs) else Color.Transparent
-                ) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            imageVector = s.icon, contentDescription = null, modifier = Modifier.size(20.dp),
-                            colorFilter = ColorFilter.tint(Color.White)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        T(s.name, 16, Color.White, FontWeight.Medium)
-                    }
-                }
-            }
+    fun subAction(name: String) {
+        when (name) {
+            "Очистить недавние" -> prefs.clearRecents()
+            "Лаунчер по умолчанию" -> requestDefaultLauncher(ctx)
+            "Переключить увеличение" -> prefs.saveMagnify(!prefs.magnify)
+            "Сбросить Док" -> prefs.saveDock(null)
+            "Открыть Launchpad" -> { onClose(); onOpenLaunchpad() }
         }
+    }
+
+    Row(modifier.size(920.dp, 520.dp).glass(RoundedCornerShape(24.dp), prefs.glass + 0.04f)) {
+        SettingsMenu(
+            items = items,
+            selected = section,
+            onSelect = { section = it },
+            onClose = onClose,
+            onSubAction = ::subAction,
+            prefs = prefs,
+            firstFocus = first
+        )
         Column(Modifier.weight(1f).fillMaxHeight().padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            T(items[section].name, 26, Color.White, FontWeight.Bold)
+            T(items[section].title, 26, Color.White, FontWeight.Bold)
             Crossfade(targetState = section, label = "settingsContent") { s ->
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     when (s) {
