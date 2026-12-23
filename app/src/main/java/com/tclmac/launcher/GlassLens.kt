@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -115,8 +116,10 @@ fun GlassLens(
             Box(
                 Modifier
                     .graphicsLayer {
-                        pivotX = cxPx
-                        pivotY = cyPx
+                        transformOrigin = TransformOrigin(
+                            cxPx / (stageW * density.density),
+                            cyPx / (stageH * density.density)
+                        )
                         scaleX = z
                         scaleY = z
                     }
