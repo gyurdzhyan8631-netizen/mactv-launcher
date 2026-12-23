@@ -25,7 +25,8 @@ val Accents = listOf(
     AccentTheme("Бирюзовый", Color(0xFF2DD4BF)),
     AccentTheme("Зелёный", Color(0xFF34C759)),
     AccentTheme("Оранжевый", Color(0xFFFF9F0A)),
-    AccentTheme("Красный TCL", Color(0xFFE4002B))
+    AccentTheme("Красный TCL", Color(0xFFE4002B)),
+    AccentTheme("Лайм", LensAccent)
 )
 
 fun accentFor(prefs: Prefs): Color = Accents.getOrNull(prefs.accent)?.color ?: Accent
