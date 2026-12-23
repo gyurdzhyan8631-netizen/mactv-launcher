@@ -1,4 +1,4 @@
-﻿package com.tclmac.launcher
+package com.tclmac.launcher
 
 import android.Manifest
 import android.content.Intent
@@ -36,8 +36,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        ui.closeAll() // ������ Home
+        ui.closeAll() // Вернулись на Главный экран
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -164,10 +164,10 @@ fun LauncherScreen(act: MainActivity) {
         }
     }
     val right = listOf(
-        DockEntry("settings", "����ன��",
+        DockEntry("settings", "Настройки",
             { m -> SpecialIcon(Icons.Rounded.Settings, listOf(Color(0xFF5AC8FA), Color(0xFF007AFF)), m) },
             { ui.settings = true }),
-        DockEntry("tune", "�㭪� �ࠢ�����",
+        DockEntry("tune", "Пункт управления",
             { m -> SpecialIcon(Icons.Rounded.Tune, listOf(Color(0xFF8E8E93), Color(0xFF48484A)), m) },
             { ui.control = true })
     )
@@ -179,7 +179,7 @@ fun LauncherScreen(act: MainActivity) {
             if (prefs.liveSky) LiveSkyWallpaper(prefs) else Wallpaper(prefs.wallpaper)
             MenuBar(prefs, modifier = Modifier.align(Alignment.TopCenter))
 
-            // �� ������� ��࠭� ⮫쪮 ��㯭� ���. ����祪 ��� �ᠬ� ����� ���.
+            // Виджет часов можно отключить в настройках
             if (prefs.widget) {
                 ClockWidget(prefs, Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 86.dp))
             }
@@ -238,7 +238,7 @@ fun LauncherScreen(act: MainActivity) {
 @Composable
 private fun RecentsRow(apps: List<AppEntry>, prefs: Prefs, onOpen: (AppEntry) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.glass(RoundedCornerShape(24.dp), prefs.glass).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        T("��������", 13, Color.White.copy(0.75f), FontWeight.Medium)
+        T("Недавние", 13, Color.White.copy(0.75f), FontWeight.Medium)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             apps.forEach { app ->
@@ -246,11 +246,10 @@ private fun RecentsRow(apps: List<AppEntry>, prefs: Prefs, onOpen: (AppEntry) ->
                     Column(Modifier.width(96.dp).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(percent = 22)))
                         Spacer(Modifier.height(6.dp))
-                        T(app.label, 11, Color.White, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                        T(app.label, 11, Color.White, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
         }
     }
 }
-
