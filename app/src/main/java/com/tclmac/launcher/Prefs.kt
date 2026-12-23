@@ -45,8 +45,6 @@ class Prefs(ctx: Context) {
         private set
     var weatherEnabled by mutableStateOf(sp.getBoolean("weatherEnabled", true))
         private set
-    var lens by mutableStateOf(sp.getBoolean("lens", false))
-        private set
 
     fun saveWallpaper(v: Int) { wallpaper = v; sp.edit().putInt("wall", v).apply() }
     fun saveDockSize(v: Int) { dockSize = v; sp.edit().putInt("dockSize", v).apply() }
@@ -70,7 +68,6 @@ class Prefs(ctx: Context) {
     fun saveAccent(v: Int) { accent = v; sp.edit().putInt("accent", v).apply() }
     fun saveLiveSky(v: Boolean) { liveSky = v; sp.edit().putBoolean("liveSky", v).apply() }
     fun saveWeatherEnabled(v: Boolean) { weatherEnabled = v; sp.edit().putBoolean("weatherEnabled", v).apply() }
-    fun saveLens(v: Boolean) { lens = v; sp.edit().putBoolean("lens", v).apply() }
     fun pushRecent(pkg: String) {
         val list = (listOf(pkg) + recents.filter { it != pkg }).take(10)
         recents = list
