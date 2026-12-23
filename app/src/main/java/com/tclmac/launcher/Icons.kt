@@ -39,4 +39,5 @@ object Ic {
     val info = line("M12 3a9 9 0 1 0 0.01 0M12 11V17M12 8h0.01")
     val tune = line("M4 7H20M4 17H20M9 4V10M15 14V20")
     val play = line("M8 5L19 12L8 19Z")
+    val cloud = line("M6 18.5h11.5a4 4 0 0 0 .5-7.96A6 6 0 0 0 6.4 9.4 4.3 4.3 0 0 0 6 18.5z")
 }
