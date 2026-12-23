@@ -4,11 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,10 +23,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,35 +68,77 @@ fun Dock(
 ) {
     val all = left + right
     var focusedIdx by remember { mutableIntStateOf(-1) }
+    var forward by remember { mutableStateOf(true) }
     val base = prefs.dockSize
     val shape = RoundedCornerShape(26.dp)
+    val density = LocalDensity.current
+    val accent = accentFor(prefs)
+
+    // Координаты иконок и строки внутри панели — «линза» точно повторяет размер фокусной иконки.
+    val iconBoxes = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    var rowOffset by remember { mutableStateOf(Offset.Zero) }
+    var rowHeight by remember { mutableFloatStateOf(0f) }
 
     Box(modifier.height((base + 26).dp)) {
-        Box(Modifier.matchParentSize().glass(shape, prefs.glass))
-        Row(
-            Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true).padding(start = 14.dp, end = 14.dp, bottom = 13.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            all.forEachIndexed { i, e ->
-                if (i == left.size && right.isNotEmpty()) {
-                    Box(
-                        Modifier.padding(horizontal = 4.dp, vertical = 2.dp).width(1.dp)
-                            .height((base * 0.75f).dp).background(Color.White.copy(0.35f))
+        Box(Modifier.matchParentSize().glass(shape, prefs.glass)) {
+            Box(Modifier.matchParentSize()) {
+                val focusedBox = if (focusedIdx >= 0) iconBoxes[focusedIdx] else null
+                if (focusedBox != null && rowHeight > 0f) {
+                    val lensX = with(density) { (rowOffset.x + focusedBox.first).toDp() }
+                    val lensY = with(density) { rowOffset.y.toDp() }
+                    val lensW = with(density) { focusedBox.second.toDp() }
+                    val lensH = with(density) { rowHeight.toDp() }
+                    LiquidLens(
+                        x = lensX,
+                        width = lensW,
+                        height = lensH,
+                        forward = forward,
+                        accent = accent,
+                        glassAlpha = prefs.glass,
+                        modifier = Modifier.offset(y = lensY)
                     )
                 }
-                val d = if (!prefs.magnify || focusedIdx < 0) 99 else abs(i - focusedIdx)
-                val scale = when (d) { 0 -> 1.55f; 1 -> 1.28f; 2 -> 1.1f; else -> 1f }
-                val size by animateDpAsState(
-                    (base * scale).dp,
-                    spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
-                    label = "dock"
-                )
-                DockIcon(
-                    e, size,
-                    onFocus = { f -> if (f) focusedIdx = i else if (focusedIdx == i) focusedIdx = -1 },
-                    modifier = if (i == 0) Modifier.focusRequester(firstFocus) else Modifier
-                )
+                Row(
+                    Modifier
+                        .wrapContentHeight(Alignment.Bottom, unbounded = true)
+                        .onGloballyPositioned { c ->
+                            rowOffset = c.positionInParent()
+                            rowHeight = c.size.height.toFloat()
+                        }
+                        .padding(start = 14.dp, end = 14.dp, bottom = 13.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    all.forEachIndexed { i, e ->
+                        if (i == left.size && right.isNotEmpty()) {
+                            Box(
+                                Modifier.padding(horizontal = 4.dp, vertical = 2.dp).width(1.dp)
+                                    .height((base * 0.75f).dp).background(Color.White.copy(0.35f))
+                            )
+                        }
+                        val d = if (!prefs.magnify || focusedIdx < 0) 99 else abs(i - focusedIdx)
+                        val scale = when (d) { 0 -> 1.55f; 1 -> 1.28f; 2 -> 1.1f; else -> 1f }
+                        val size by animateDpAsState(
+                            (base * scale).dp,
+                            spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+                            label = "dock"
+                        )
+                        DockIcon(
+                            e, size, accent,
+                            onFocus = { f ->
+                                if (f) {
+                                    forward = focusedIdx < i
+                                    focusedIdx = i
+                                } else if (focusedIdx == i) focusedIdx = -1
+                            },
+                            modifier = Modifier
+                                .onGloballyPositioned { c ->
+                                    iconBoxes[i] = c.positionInParent().x to c.size.width.toFloat()
+                                }
+                                .then(if (i == 0) Modifier.focusRequester(firstFocus) else Modifier)
+                        )
+                    }
+                }
             }
         }
     }
@@ -101,7 +146,13 @@ fun Dock(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DockIcon(e: DockEntry, size: Dp, onFocus: (Boolean) -> Unit, modifier: Modifier) {
+private fun DockIcon(
+    e: DockEntry,
+    size: Dp,
+    accent: Color,
+    onFocus: (Boolean) -> Unit,
+    modifier: Modifier
+) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier.size(size)
@@ -109,6 +160,14 @@ private fun DockIcon(e: DockEntry, size: Dp, onFocus: (Boolean) -> Unit, modifie
             .combinedClickable(onClick = e.onClick, onLongClick = e.onLong)
     ) {
         e.icon(Modifier.fillMaxSize())
+        AnimatedVisibility(
+            focused,
+            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.9f, animationSpec = tween(120))
+        ) {
+            val ring = RoundedCornerShape(percent = 22)
+            Box(Modifier.matchParentSize().clip(ring).border(2.dp, accent.copy(0.9f), ring))
+        }
         AnimatedVisibility(
             focused,
             enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
