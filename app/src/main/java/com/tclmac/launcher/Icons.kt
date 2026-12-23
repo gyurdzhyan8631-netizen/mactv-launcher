@@ -14,14 +14,17 @@ private fun line(d: String): ImageVector =
         .addPath(
             pathData = addPathNodes(d),
             stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.8f,
+            strokeLineWidth = 2f,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round
         ).build()
 
 object Ic {
-    val home = line("M3 11L12 3L21 11V21H15V14H9V21H3Z")
-    val search = line("M11 4a7 7 0 1 0 0.01 0M16 16L21 21")
+    // Глифы в стиле glisse TabBar: 24×24, stroke 2, round caps/joins
+    val home = line("M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z")
+    val search = line("M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zm5-2 4 4")
+    val library = line("m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5")
+    val lens = line("M12 3a9 9 0 1 0 0.01 0M8.5 8.5a4 4 0 0 1 3-3")
     val bookmark = line("M6 3H18V21L12 17L6 21Z")
     val user = line("M12 3a4 4 0 1 0 0.01 0M4 21C4 13 20 13 20 21")
     val grid = line("M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z")
