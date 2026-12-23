@@ -1,15 +1,11 @@
 package com.tclmac.launcher
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -129,6 +126,11 @@ private fun DockIcon(
         if (focused) accent else Color.White.copy(0.65f),
         label = "tabLabel"
     )
+    val lensAlpha by animateFloatAsState(
+        if (focused) 1f else 0f,
+        tween(if (focused) 180 else 120),
+        label = "tabLens"
+    )
     Column(
         modifier.width((size * 1.25f).coerceAtLeast(72.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -140,18 +142,22 @@ private fun DockIcon(
                 .combinedClickable(onClick = e.onClick, onLongClick = e.onLong)
         ) {
             // Стеклянная капсула + «жидкая линза» на активной вкладке
-            AnimatedVisibility(
-                focused,
-                enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
-                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.9f, animationSpec = tween(120))
-            ) {
-                LiquidLens(
-                    x = 0.dp,
-                    width = size,
-                    height = size,
-                    forward = forward,
-                    accent = accent
-                )
+            if (lensAlpha > 0.01f) {
+                Box(
+                    Modifier.matchParentSize().graphicsLayer {
+                        alpha = lensAlpha
+                        scaleX = 0.88f + 0.12f * lensAlpha
+                        scaleY = 0.88f + 0.12f * lensAlpha
+                    }
+                ) {
+                    LiquidLens(
+                        x = 0.dp,
+                        width = size,
+                        height = size,
+                        forward = forward,
+                        accent = accent
+                    )
+                }
             }
             Box(Modifier.fillMaxSize(0.86f).clip(RoundedCornerShape(percent = 22))) {
                 e.icon(Modifier.fillMaxSize())
